@@ -78,13 +78,19 @@ def derive_resolved_b(units, present, apkbuilds):
         decls, _ = parse_decls(txt, SOFT + ('need',))
         dead.update(t for kw in decls for t in decls[kw] if t not in present)
     resolved = resolved_b_for(apkbuilds)
+    # Comment text is not an install target (r9): strip shell
+    # comments before searching, so a commented-out
+    # etc/init.d/<tok> line cannot resolve a dead token.
+    uncommented = {p: '\n'.join(_strip_comment(ln)
+                                 for ln in txt.splitlines())
+                   for p, txt in apkbuilds.items()}
     for tok in sorted(dead):
-        hits = sorted(p for p, txt in apkbuilds.items()
+        hits = sorted(p for p, txt in uncommented.items()
                       if re.search(r'etc/init\.d/' + re.escape(tok)
                                    + r'(?![A-Za-z0-9._+-])', txt))
         if hits and tok not in resolved:
             resolved[tok] = 'APKBUILD install target: ' + ', '.join(hits)
-    for path, txt in apkbuilds.items():
+    for path, txt in uncommented.items():
         pkg = path.split('/')[1]
         for m in re.finditer(
                 r'etc/init\.d/[\"\']?(?:\$\{pkgname\}|\$pkgname)'
@@ -441,20 +447,52 @@ def _template_pattern(tpl):
     parentheses/braces and quotes inside substitutions are consumed
     whole -- the old [^)]*/[^}]* regex truncated nested spans and
     silently failed to match (Gemini r6)."""
-    out=[]; stack=[]; i=0; dynamic=False
+    # r9: quote delimiters are shell quote removal, not dynamic
+    # spans -- the old scanner turned a quoted plain template
+    # ('svc-x') into .+ matching anything, treated single-quoted
+    # $var and escaped \* as wildcards, and missed $1 positional
+    # parameters. Single-quoted text is literal; double-quoted
+    # text is literal except substitutions/$var; backslash
+    # escapes the next character literally.
+    out = []; i = 0; dynamic = False; quote = None
+
+    def consume_span(i):
+        stack = []
+        while i < len(tpl):
+            nxt, used = _advance_stack(stack, tpl, i)
+            i = nxt if used else i + 1
+            if used and not stack:
+                break
+        return i
+
     while i < len(tpl):
-        if not stack and tpl[i]=='*':
-            out.append('.+'); dynamic=True; i+=1; continue
-        if not stack and tpl[i]=='$' and i+1<len(tpl) and (tpl[i+1].isalpha() or tpl[i+1]=='_'):
-            j=i+1
-            while j<len(tpl) and (tpl[j].isalnum() or tpl[j]=='_'): j+=1
-            out.append('.+'); dynamic=True; i=j; continue
-        nxt,used=_advance_stack(stack,tpl,i)
-        if used:
-            if not stack:
-                out.append('.+'); dynamic=True
-            i=nxt; continue
-        out.append(re.escape(tpl[i])); i+=1
+        ch = tpl[i]
+        if quote == 'sq':
+            if ch == "'":
+                quote = None
+            else:
+                out.append(re.escape(ch))
+            i += 1; continue
+        if ch == '\\' and i + 1 < len(tpl):
+            out.append(re.escape(tpl[i + 1])); i += 2; continue
+        if quote is None and ch in '"\'':
+            quote = 'dq' if ch == '"' else 'sq'; i += 1; continue
+        if quote == 'dq' and ch == '"':
+            quote = None; i += 1; continue
+        if tpl[i:i + 2] in ('$(', '${') or ch == '`':
+            i = consume_span(i)
+            out.append('.+'); dynamic = True; continue
+        if ch == '$' and i + 1 < len(tpl) and (
+                tpl[i + 1].isalpha() or tpl[i + 1] == '_'):
+            j = i + 1
+            while j < len(tpl) and (tpl[j].isalnum() or tpl[j] == '_'):
+                j += 1
+            out.append('.+'); dynamic = True; i = j; continue
+        if ch == '$' and i + 1 < len(tpl) and tpl[i + 1] in '0123456789@*#?$!-':
+            out.append('.+'); dynamic = True; i += 2; continue
+        if quote is None and ch == '*':
+            out.append('.+'); dynamic = True; i += 1; continue
+        out.append(re.escape(ch)); i += 1
     return ''.join(out) if dynamic else None
 
 

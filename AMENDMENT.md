@@ -160,3 +160,18 @@ occurrences 127 recomputed from units, CLI --json
 len(resolved_b)==10, 7/714 present in RESULTS/BRIEF, and raw
 full-frame reload (997 frame / 704 eligible / 1069 present /
 resolved_b 10) from the frozen tarballs. Tests 43/43.
+
+## r9 correction (2026-12-28, Gemini REVISE D2/D6/paper)
+
+Channel-(d) template matching: quote delimiters are shell quote
+removal, not dynamic spans -- a quoted plain template ('svc-x')
+previously compiled to .+ matching any token; single-quoted
+$var and escaped \* are now literal, $1-style positional
+parameters are dynamic, double-quoted $var stays dynamic.
+derive_resolved_b strips APKBUILD shell comments before
+searching install targets, so a commented-out etc/init.d/<tok>
+line no longer resolves a dead token. Paper/BRIEF/RESULTS
+counts updated. Headline unchanged on the frozen snapshot
+(no dynamic provide templates, no comment-only install hits):
+F 83/704, genuine-F 73/704, strict 71/704. Controls 36/36,
+tests 48/48, verify 118/118.

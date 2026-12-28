@@ -191,8 +191,8 @@ def main():
          os.path.join(ROOT, 'tests'), '-v'],
         capture_output=True, text=True)
     ck('unittest exit 0', proc.returncode == 0)
-    ck('unittest count == 43', 'Ran ' in proc.stderr
-       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 43)
+    ck('unittest count == 48', 'Ran ' in proc.stderr
+       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 48)
     ck('unittest none skipped (snapshot present)',
        'skipped=' not in proc.stderr and 'OK' in proc.stderr)
 
@@ -257,6 +257,12 @@ def main():
        len(_units) == 997 and len(_sl.eligible_order(_units)) == 704
        and len(_present) == 1069
        and len(_sl.derive_resolved_b(_units, _present, _apk)) == 10)
+
+    # Gemini r9 check (1): paper counts current, template quoting fixed
+    ck('r9 paper tests 48/48 verify 118/118 + quoted template literal',
+       'tests 48/48, verify 118/118' in paper
+       and _sl._template_pattern("'svc-x'") is None
+       and _sl._template_pattern(r'svc-\*') is None)
 
     passed = sum(ok for _n, ok in CHECKS)
     print(f'verify {passed}/{len(CHECKS)}')

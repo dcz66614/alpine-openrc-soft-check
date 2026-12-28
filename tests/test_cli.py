@@ -366,6 +366,29 @@ class ChannelDTest(unittest.TestCase):
     def test_d_plain_template_no_match(self):
         self.assertIsNone(soft_lib._template_pattern('plain'))
         self.assertEqual(self.cat('plain', 'plain'), 'plain')
+    def test_d_quoted_plain_template_no_wildcard(self):
+        # r9: quote removal is not a dynamic span; 'svc-x' must
+        # not become .+ matching every token.
+        self.assertIsNone(soft_lib._template_pattern("'svc-x'"))
+        self.assertIsNone(soft_lib._template_pattern('"svc-x"'))
+        self.assertEqual(self.cat("'svc-x'", 'anything'), 'plain')
+    def test_d_single_quoted_var_is_literal(self):
+        self.assertIsNone(soft_lib._template_pattern("svc-'$name'"))
+        self.assertEqual(self.cat('svc-"$name"', 'svc-eth0'),
+                         'd_dynamic_provide')
+    def test_d_escaped_star_is_literal(self):
+        self.assertIsNone(soft_lib._template_pattern(r'svc-\*'))
+        self.assertEqual(self.cat(r'svc-\*', 'svc-eth0'), 'plain')
+    def test_d_positional_parameter_template(self):
+        self.assertEqual(self.cat('svc-$1', 'svc-eth0'),
+                         'd_dynamic_provide')
+    def test_derive_resolved_b_ignores_comments(self):
+        # r9: a commented-out install path is not evidence.
+        units = {'main/a/a.initd': 'depend() {\n use svc-x\n}'}
+        apkbuilds = {'main/b/APKBUILD':
+                     '# etc/init.d/svc-x was removed\npkgname=b\n'}
+        self.assertNotIn('svc-x',
+                         soft_lib.derive_resolved_b(units, set(), apkbuilds))
     def test_load_generic_tarball_prefix(self):
         with tempfile.TemporaryDirectory() as td:
             aports=os.path.join(td,'a.tar.gz'); openrc=os.path.join(td,'o.tar.gz')
