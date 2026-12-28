@@ -1,0 +1,121 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\title{Dead Soft-Ordering Names in Alpine OpenRC Scripts:\\
+a Census of 704 Declarants}
+\author{P194}
+\date{2026-12-28}
+\begin{document}
+\maketitle
+\begin{abstract}
+OpenRC soft dependency keywords (\texttt{use}, \texttt{after},
+\texttt{before}, \texttt{want}) are non-failing: if the named
+service does not exist, boot stays green and the intended ordering
+silently never happens. We census all 704 Alpine aports init
+scripts that statically declare soft relationships in a frozen
+snapshot (997 \texttt{*.initd} files; present set 1,069 service and
+\texttt{provide} names). Raw dead-name prevalence is
+\textbf{83/704 (11.79\%)}; after auditing every distinct dead token
+against hidden resolution channels, \textbf{genuine-F is 73/704
+(10.37\%)} and genuine-strict-F 71/704 (10.09\%). The neighbouring
+hard field is clean: genuine dead \texttt{need} targets occur in
+2/714 static-need declarants (full frame). Dead names are mostly other-distribution
+leftovers (mysql, checkfs, ypbind, coldplug) that Alpine ships
+under different names or not at all.
+\end{abstract}
+
+\section{Mechanism}
+Alpine packages ship OpenRC scripts as \texttt{*.initd} files.
+\texttt{depend()} declares \texttt{need} (hard), \texttt{use}
+(start first only if in the runlevel), \texttt{want} (try, do not
+care), \texttt{after}/\texttt{before} (ordering only) and
+\texttt{provide} (virtual names). Nothing resolves a soft target
+against the set of services that exist, so a renamed or removed
+target is a silent contract failure: no install error, no boot
+error, no warning.
+
+\section{Method}
+Snapshot: aports master tarball (SHA-256
+\texttt{df528232\ldots c88}) and OpenRC 0.64.3 tarball (SHA-256
+\texttt{bc956613\ldots f75}), retrieved 2026-12-28, text-parsed
+only. Unit: one \texttt{*.initd} file (frame 997). Eligible: at
+least one supported soft token
+(\texttt{\^{}[A-Za-z0-9][A-Za-z0-9.\_+-]*\$}) and no dynamic soft
+declaration (704 eligible; 2 soft-dynamic and 291 no-static-soft files excluded). Present set:
+983 initd basenames, 29 aports \texttt{provide} virtuals, 63
+OpenRC upstream base services, 10 upstream provide tokens
+(components sum 1,085, minus 16 overlaps = 1,069 names). A unit is F if any soft token is absent. Pilot
+(first 36 by frozen hash order) genuine-F 6/36 passed the
+pre-registered $\geq$3/36 gate; the main study is the full census
+(AMENDMENT.md), so no sampling interval applies. Every distinct
+dead token (55) was audited against channels: (a) case match,
+(b) APKBUILD install-target or upstream-installed script,
+(c) dotted-instance prefix, (d) dynamic provide, (e) package-name
+(reported, genuine), (f) generic role (genuine, excluded from
+strict). Parser counts only \texttt{depend()} declarations, including
+semicolon/\&\&-chained and backslash-continued commands;
+controls 33/33, tests 32/32.
+
+\section{Results}
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Slice & $n$ & F & Genuine-F & Strict-F \\
+\midrule
+Pilot & 36 & 6 & 6 & 6 \\
+Additional & 240 & 26 & 21 & 21 \\
+Surplus & 428 & 51 & 46 & 44 \\
+\textbf{Census} & \textbf{704} & \textbf{83} & \textbf{73} & \textbf{71} \\
+\bottomrule
+\end{tabular}
+\caption{Census headline: genuine-F 73/704 (10.37\%), raw F 83/704.}
+\end{table}
+
+Dead tokens: 126 instances deduplicated per unit (127 raw occurrences), 55 distinct; genuine 106 instances,
+45 distinct. Taxonomy partition of instances: (b) 19, (c) 1,
+(e) 9, (f) 4, plain 93; (a) and (d) resolve nothing. Top genuine
+tokens: mysql 10, checkfs 9, ypbind 9, coldplug 7, quota 5.
+Per keyword genuine-F/declarants: use 28/285, after 32/529,
+before 20/88, want 3/16 (keywords overlap). Per repo genuine-F:
+main 47/194, community 21/363, testing 5/147. Hard contrast
+full frame: static-\texttt{need} declarants 714 (719 including
+5 need-dynamic units, excluded symmetric with soft eligibility),
+genuine dead-need 2/714 (redis-openvas, udev-settle) after the
+same (a)--(d) channels; including-dynamic sensitivity 2/719;
+soft-eligible subset 1/554. The (c) rpc.rquotad call is a
+frozen-rule resolution with a semantic caveat: counting it
+genuine gives 107 genuine token instances / 46 distinct, unit
+genuine-F unchanged.
+
+\section{Discussion}
+The pattern matches the silent-contract calibration from earlier
+factory studies: fields that fail loudly (\texttt{need}) stay
+clean; fields nobody resolves accumulate name rot, here about one
+declarant in ten. Most genuine tokens are Gentoo/other-distribution
+service names carried over in ported init scripts (checkfs,
+coldplug, hotplug, lm\_sensors, alsasound) or services Alpine
+renamed (mysql$\to$mariadb, apache$\to$apache2,
+postgres$\to$postgresql, chrony$\to$chronyd). Limitations:
+basename presence understates dead names when a script is
+installed under another name; six upstream-installed (b) tokens
+(avahi-daemon, cloud-init, cloud-init-local, zfs-import,
+zfs-mount, udev) rest on build-system evidence rather than unpacked
+upstream tarballs — reversing all six raises genuine-F to at
+most 78/704 (udev alone does not move soft genuine-F, but would
+raise full-frame genuine dead-need to 6/714); the estimand is name resolvability in the frozen
+snapshot, not observed boot impact. A lint in aports CI resolving
+soft targets against the same present set would catch the plain
+majority; the checker here is a measurement instrument, and
+upstream integration is the durable fix.
+
+\begin{thebibliography}{9}
+\bibitem{openrc} OpenRC 0.64.3, \texttt{service-script-guide.md}
+in the frozen snapshot tarball (SHA-256 in Method), read 2026-12-28.
+\bibitem{alpine-zfs} Alpine Linux wiki, ZFS, read 2026-12-28.
+\url{https://wiki.alpinelinux.org/wiki/ZFS}
+\bibitem{aports} Alpine aports repository snapshot, retrieved
+2026-12-28. \url{https://gitlab.alpinelinux.org/alpine/aports}
+\end{thebibliography}
+\end{document}

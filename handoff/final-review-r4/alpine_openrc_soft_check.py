@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""CLI: census dead OpenRC soft-ordering names in an aports snapshot.
+
+Usage:
+  alpine_openrc_soft_check.py APORTS.tar.gz OPENRC.tar.gz [--json]
+
+On the frozen P194 snapshot this prints census F 83/704,
+genuine-F 73/704, genuine-strict-F 71/704.
+"""
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import soft_lib
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('aports')
+    ap.add_argument('openrc')
+    ap.add_argument('--json', action='store_true')
+    args = ap.parse_args(argv)
+    units, present, universe, _apk, packages = soft_lib.load(args.aports, args.openrc)
+    eligible = soft_lib.eligible_order(units)
+    dyn = sorted({tpl for txt in units.values() for tpl in soft_lib.dynamic_provide_templates(txt)} | set(universe['upstream_dynamic_provide_templates']))
+    recs = [soft_lib.unit_record(p, units[p], present, packages, dyn) for p in eligible]
+    stats = soft_lib.slice_stats(recs)
+    out = {'frame_initd_files': len(units), 'universe': universe,
+           'eligible': len(eligible), 'census': stats}
+    if args.json:
+        print(json.dumps(out, indent=1, sort_keys=True))
+    else:
+        print(f"eligible {stats['n']}  F {stats['F']}/{stats['n']} "
+              f"({stats['F_pct']}%)  genuine-F {stats['genuine_F']}/{stats['n']} "
+              f"({stats['genuine_pct']}%)  genuine-strict-F "
+              f"{stats['strict_F']}/{stats['n']} ({stats['strict_pct']}%)")
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

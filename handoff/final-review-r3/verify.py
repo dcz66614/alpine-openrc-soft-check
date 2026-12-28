@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""P194 verify: recompute headline numbers from units/taxonomy/summary
+and guard the prose documents against stale numbers. Fail-closed."""
+import collections
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CHECKS = []
+
+
+def ck(name, cond):
+    CHECKS.append((name, bool(cond)))
+    if not cond:
+        print('FAIL', name)
+
+
+def load_json(name):
+    with open(os.path.join(ROOT, name)) as fh:
+        return json.load(fh)
+
+
+def main():
+    summary = load_json('summary.json')
+    units = load_json('units.json')
+    taxonomy = load_json('taxonomy.json')
+    c = summary['census']
+
+    ck('eligible 704', summary['eligible'] == 704 and len(units) == 704)
+    ck('frame 997', summary['frame_initd_files'] == 997)
+    ck('present 1069', summary['universe']['present_set'] == 1069)
+    ck('census F 83', c['F'] == 83 == sum(r['class'] == 'F' for r in units))
+    ck('census N 621', c['N'] == 621)
+    ck('census genuine 73', c['genuine_F'] == 73 == sum(r['genuine_F'] for r in units))
+    ck('census strict 71', c['strict_F'] == 71 == sum(r['strict_F'] for r in units))
+    ck('dead instances 126', c['dead_token_instances'] == 126
+       == sum(len(r['dead_tokens']) for r in units))
+    ck('distinct dead 55', c['distinct_dead_tokens'] == 55 == len(taxonomy))
+    ck('genuine instances 106', c['genuine_token_instances'] == 106
+       == sum(len(r['genuine_tokens']) for r in units))
+    ck('distinct genuine 45', c['distinct_genuine_tokens'] == 45)
+    for name, sl in [('pilot36', units[:36]), ('additional240', units[36:276]),
+                     ('surplus', units[276:])]:
+        s = summary[name]
+        ck(name + ' n', s['n'] == len(sl))
+        ck(name + ' F', s['F'] == sum(r['class'] == 'F' for r in sl))
+        ck(name + ' genuine', s['genuine_F'] == sum(r['genuine_F'] for r in sl))
+        ck(name + ' strict', s['strict_F'] == sum(r['strict_F'] for r in sl))
+    ck('slices partition census F',
+       summary['pilot36']['F'] + summary['additional240']['F']
+       + summary['surplus']['F'] == c['F'])
+    ck('slices partition genuine',
+       summary['pilot36']['genuine_F'] + summary['additional240']['genuine_F']
+       + summary['surplus']['genuine_F'] == c['genuine_F'])
+
+    # taxonomy partition recomputed from units
+    counter = collections.Counter(t for r in units for t in r['dead_tokens'])
+    ck('taxonomy instances match units',
+       all(taxonomy[t]['instances'] == n for t, n in counter.items()))
+    cat_inst = collections.Counter()
+    for t, info in taxonomy.items():
+        cat_inst[info['category']] += info['instances']
+    ck('category instances partition 126', sum(cat_inst.values()) == 126)
+    ck('category instances match summary',
+       dict(cat_inst) == summary['taxonomy_audit']['category_instances'])
+    ck('b instances 19', cat_inst['b_apkbuild_upstream'] == 19)
+    ck('c instances 1', cat_inst['c_instance'] == 1)
+    ck('e instances 9', cat_inst['e_package_name'] == 9)
+    ck('f instances 4', cat_inst['f_generic'] == 4)
+    ck('plain instances 93', cat_inst['plain'] == 93)
+    ck('unit taxonomy agrees with taxonomy.json',
+       all(r['taxonomy'][t] == taxonomy[t]['category']
+           for r in units for t in r['dead_tokens']))
+    ck('genuine = dead minus b/c',
+       all(set(r['genuine_tokens']) == {t for t in r['dead_tokens']
+           if taxonomy[t]['category'] not in
+           ('b_apkbuild_upstream', 'c_instance', 'a_case')} for r in units))
+    ck('strict = genuine minus f',
+       all(set(r['strict_tokens']) == {t for t in r['genuine_tokens']
+           if taxonomy[t]['category'] != 'f_generic'} for r in units))
+    ck('case channel empty', summary['taxonomy_audit']['case_matches_a'] == [])
+    ck('dynamic provide empty',
+       summary['taxonomy_audit']['dynamic_provide_lines_d'] == 0)
+    ck('apkbuild install hits are b tokens',
+       set(summary['taxonomy_audit']['apkbuild_install_hits_b'])
+       == {'ip6tables', 'spamd', 'libvirtd', 'nut-upsd'})
+    ck('pkgname expansion hits empty',
+       summary['taxonomy_audit']['pkgname_expansion_hits_b'] == {})
+    ck('all-frame dead scanned 57',
+       len(summary['taxonomy_audit']['all_frame_dead_tokens_scanned']) == 57)
+    ck('resolved b 10 total 9 soft',
+       summary['taxonomy_audit']['resolved_b_distinct_total'] == 10
+       and summary['taxonomy_audit']['resolved_b_soft_census_distinct'] == 9)
+    ck('cloud-init also-e recorded',
+       taxonomy['cloud-init']['package_dir_exists']
+       and taxonomy['cloud-init']['also_e_package_name']
+       and taxonomy['cloud-init']['category'] == 'b_apkbuild_upstream')
+    fb = summary['frame_breakdown']
+    ck('frame breakdown 704+2+291=997',
+       fb['eligible'] + len(fb['soft_dynamic_excluded'])
+       + fb['no_static_soft_declaration'] == fb['frame'] == 997)
+    ck('raw occurrences 127 dedup 126',
+       fb['raw_dead_token_occurrences'] == 127
+       and fb['dead_token_instances_dedup_per_unit'] == 126)
+    ck('max one depend per file', fb['max_depend_definitions_per_file'] == 1)
+    ck('present overlap 16', summary['universe']['component_sum'] == 1085
+       and summary['universe']['overlap_total'] == 16
+       and summary['universe']['present_set'] == 1069)
+    ck('upstream dynamic provide empty',
+       summary['universe']['upstream_dynamic_provide_templates'] == [])
+    ck('rpc sensitivity 107/46',
+       summary['rpc_rquotad_sensitivity']['genuine_token_instances_if_counted'] == 107
+       and summary['rpc_rquotad_sensitivity']['distinct_genuine_tokens_if_counted'] == 46)
+
+    # per-keyword / per-repo / need contrast
+    for kw, s in summary['per_keyword'].items():
+        decl = [r for r in units if r['soft'].get(kw)]
+        ck('kw ' + kw + ' declarants', s['declarants'] == len(decl))
+        ck('kw ' + kw + ' genuine', s['genuine_F'] == sum(
+            any(t in r['genuine_tokens'] for t in r['soft'][kw]) for r in decl))
+    for repo, s in summary['per_repo'].items():
+        sub = [r for r in units if r['path'].split('/')[0] == repo]
+        ck('repo ' + repo, s['n'] == len(sub)
+           and s['genuine_F'] == sum(r['genuine_F'] for r in sub))
+    need = summary['need_context_census']
+    ck('need census declarants 554 static-only', need['declarants'] == 554)
+    ck('need genuine dead 1', need['units_with_genuine_dead_need'] == 1
+       and need['genuine_dead_need_tokens'] == ['redis-openvas'])
+    ck('controls 25/25', summary['controls'] == '25/25')
+    full = summary['need_context_full_frame']
+    ck('need full-frame 2/714 static-only', full['declarants'] == 714 and full['units_with_genuine_dead_need'] == 2 and full['genuine_dead_need_tokens'] == ['redis-openvas', 'udev-settle'])
+    ck('need dynamic excluded 5, sensitivity 2/719',
+       len(full['need_dynamic_excluded']) == 5
+       and full['sensitivity_including_need_dynamic'] == {'declarants': 719, 'units_with_genuine_dead_need': 2})
+    ck('need full raw 8', full['units_with_dead_need_raw'] == 8)
+
+    # snapshot + protocol hashes
+    for key, fname in [('aports_sha256', 'raw/aports-master.tar.gz'),
+                       ('openrc_sha256', 'raw/openrc-0.64.3.tar.gz')]:
+        h = hashlib.sha256()
+        with open(os.path.join(ROOT, fname), 'rb') as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b''):
+                h.update(chunk)
+        ck('hash ' + key, h.hexdigest() == summary['snapshot'][key])
+    ck('protocol hash', hashlib.sha256(
+        open(os.path.join(ROOT, 'PROTOCOL.md'), 'rb').read()).hexdigest()
+        == summary['protocol_sha256'])
+
+    # CLI tests actually run
+    proc = subprocess.run(
+        [sys.executable, '-m', 'unittest', 'discover', '-s',
+         os.path.join(ROOT, 'tests'), '-v'],
+        capture_output=True, text=True)
+    ck('unittest exit 0', proc.returncode == 0)
+    ck('unittest count >= 30', 'Ran ' in proc.stderr
+       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) >= 30)
+
+    # prose guards: headline numbers present, stale pilot-only framing absent
+    for doc in ['RESULTS.md', 'BRIEF.md', 'README.md', 'paper.tex',
+                'TAXONOMY_AUDIT.md']:
+        txt = open(os.path.join(ROOT, doc)).read()
+        ck(doc + ' has 73/704', '73/704' in txt)
+        ck(doc + ' has 83/704', '83/704' in txt)
+    results = open(os.path.join(ROOT, 'RESULTS.md')).read()
+    ck('RESULTS strict 71/704', '71/704' in results)
+    ck('RESULTS need contrast', '2/714' in results)
+
+    passed = sum(ok for _n, ok in CHECKS)
+    print(f'verify {passed}/{len(CHECKS)}')
+    return 0 if passed == len(CHECKS) else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

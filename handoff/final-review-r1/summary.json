@@ -1,0 +1,187 @@
+{
+ "additional240": {
+  "F": 25,
+  "F_pct": 10.42,
+  "N": 215,
+  "U": 0,
+  "dead_token_instances": 34,
+  "distinct_dead_tokens": 21,
+  "distinct_genuine_tokens": 14,
+  "genuine_F": 20,
+  "genuine_pct": 8.33,
+  "genuine_token_instances": 26,
+  "n": 240,
+  "strict_F": 20,
+  "strict_pct": 8.33
+ },
+ "census": {
+  "F": 81,
+  "F_pct": 11.52,
+  "N": 622,
+  "U": 0,
+  "dead_token_instances": 114,
+  "distinct_dead_tokens": 49,
+  "distinct_genuine_tokens": 39,
+  "genuine_F": 71,
+  "genuine_pct": 10.1,
+  "genuine_token_instances": 94,
+  "n": 703,
+  "strict_F": 69,
+  "strict_pct": 9.82
+ },
+ "controls": "12/12",
+ "eligible": 703,
+ "frame_initd_files": 997,
+ "need_context_census": {
+  "declarants": 557,
+  "genuine_dead_need_tokens": [
+   "redis-openvas"
+  ],
+  "units_with_dead_need_raw": 3,
+  "units_with_genuine_dead_need": 1
+ },
+ "per_keyword": {
+  "after": {
+   "F": 36,
+   "declarants": 528,
+   "genuine_F": 32
+  },
+  "before": {
+   "F": 24,
+   "declarants": 88,
+   "genuine_F": 20
+  },
+  "use": {
+   "F": 28,
+   "declarants": 283,
+   "genuine_F": 26
+  },
+  "want": {
+   "F": 3,
+   "declarants": 16,
+   "genuine_F": 3
+  }
+ },
+ "per_repo": {
+  "community": {
+   "F": 26,
+   "F_pct": 7.16,
+   "N": 337,
+   "U": 0,
+   "dead_token_instances": 33,
+   "distinct_dead_tokens": 22,
+   "distinct_genuine_tokens": 17,
+   "genuine_F": 20,
+   "genuine_pct": 5.51,
+   "genuine_token_instances": 23,
+   "n": 363,
+   "strict_F": 18,
+   "strict_pct": 4.96
+  },
+  "main": {
+   "F": 47,
+   "F_pct": 24.35,
+   "N": 146,
+   "U": 0,
+   "dead_token_instances": 71,
+   "distinct_dead_tokens": 30,
+   "distinct_genuine_tokens": 26,
+   "genuine_F": 46,
+   "genuine_pct": 23.83,
+   "genuine_token_instances": 66,
+   "n": 193,
+   "strict_F": 46,
+   "strict_pct": 23.83
+  },
+  "testing": {
+   "F": 8,
+   "F_pct": 5.44,
+   "N": 139,
+   "U": 0,
+   "dead_token_instances": 10,
+   "distinct_dead_tokens": 10,
+   "distinct_genuine_tokens": 5,
+   "genuine_F": 5,
+   "genuine_pct": 3.4,
+   "genuine_token_instances": 5,
+   "n": 147,
+   "strict_F": 5,
+   "strict_pct": 3.4
+  }
+ },
+ "pilot36": {
+  "F": 6,
+  "F_pct": 16.67,
+  "N": 30,
+  "U": 0,
+  "dead_token_instances": 9,
+  "distinct_dead_tokens": 8,
+  "distinct_genuine_tokens": 6,
+  "genuine_F": 6,
+  "genuine_pct": 16.67,
+  "genuine_token_instances": 7,
+  "n": 36,
+  "strict_F": 6,
+  "strict_pct": 16.67
+ },
+ "protocol_sha256": "286fab0ea4e9ed27d34b5c4ba7e8d029c3df939f046b41e8c906b814f555631b",
+ "snapshot": {
+  "aports_bytes": 14934668,
+  "aports_sha256": "df52823251b1e8a87705c513d764f106981cc0d234bad2cca65ee76dcf016c88",
+  "openrc_bytes": 277775,
+  "openrc_sha256": "bc956613454ef09b53d8080e6d1d2634d19276ab3c2195ef7fbcfda56e5b9f75"
+ },
+ "surplus427": {
+  "F": 50,
+  "F_pct": 11.71,
+  "N": 377,
+  "U": 0,
+  "dead_token_instances": 71,
+  "distinct_dead_tokens": 40,
+  "distinct_genuine_tokens": 34,
+  "genuine_F": 45,
+  "genuine_pct": 10.54,
+  "genuine_token_instances": 61,
+  "n": 427,
+  "strict_F": 43,
+  "strict_pct": 10.07
+ },
+ "taxonomy_audit": {
+  "apkbuild_install_hits_b": {
+   "ip6tables": [
+    "main/iptables/APKBUILD"
+   ],
+   "libvirtd": [
+    "community/libvirt/APKBUILD"
+   ],
+   "spamd": [
+    "main/spamassassin/APKBUILD"
+   ]
+  },
+  "case_matches_a": [],
+  "category_distinct": {
+   "b_apkbuild_upstream": 9,
+   "c_instance": 1,
+   "e_package_name": 5,
+   "f_generic": 3,
+   "plain": 31
+  },
+  "category_instances": {
+   "b_apkbuild_upstream": 19,
+   "c_instance": 1,
+   "e_package_name": 9,
+   "f_generic": 4,
+   "plain": 81
+  },
+  "dead_token_instances": 114,
+  "distinct_dead_tokens": 49,
+  "dynamic_provide_lines_d": 0
+ },
+ "universe": {
+  "aports_provide_tokens": 29,
+  "initd_basenames": 983,
+  "present_set": 1069,
+  "upstream_base_services": 63,
+  "upstream_provide_tokens": 10
+ }
+}

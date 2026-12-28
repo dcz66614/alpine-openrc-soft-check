@@ -1,0 +1,375 @@
+{
+ "additional240": {
+  "F": 26,
+  "F_pct": 10.83,
+  "N": 214,
+  "U": 0,
+  "dead_token_instances": 40,
+  "distinct_dead_tokens": 27,
+  "distinct_genuine_tokens": 20,
+  "genuine_F": 21,
+  "genuine_pct": 8.75,
+  "genuine_token_instances": 32,
+  "n": 240,
+  "strict_F": 21,
+  "strict_pct": 8.75
+ },
+ "census": {
+  "F": 83,
+  "F_pct": 11.79,
+  "N": 621,
+  "U": 0,
+  "dead_token_instances": 126,
+  "distinct_dead_tokens": 55,
+  "distinct_genuine_tokens": 45,
+  "genuine_F": 73,
+  "genuine_pct": 10.37,
+  "genuine_token_instances": 106,
+  "n": 704,
+  "strict_F": 71,
+  "strict_pct": 10.09
+ },
+ "controls": "33/33",
+ "eligible": 704,
+ "frame_breakdown": {
+  "dead_token_instances_dedup_per_unit": 126,
+  "eligible": 704,
+  "frame": 997,
+  "max_depend_definitions_per_file": 1,
+  "no_static_soft_declaration": 291,
+  "raw_dead_token_occurrences": 127,
+  "soft_dynamic_excluded": [
+   "community/bordeaux/bordeaux.initd",
+   "community/makedumpfile/kdump.initd"
+  ]
+ },
+ "frame_initd_files": 997,
+ "need_context_census": {
+  "declarants": 554,
+  "genuine_dead_need_tokens": [
+   "redis-openvas"
+  ],
+  "scope": "soft-eligible census subset, static-need only (need-dynamic excluded, symmetric with soft eligibility)",
+  "units_with_dead_need_raw": 3,
+  "units_with_genuine_dead_need": 1
+ },
+ "need_context_full_frame": {
+  "dead_need_token_audit": {
+   "avahi-daemon": {
+    "category": "b_apkbuild_upstream",
+    "instances": 1,
+    "units": [
+     "community/shairport-sync/shairport-sync.initd"
+    ]
+   },
+   "nut-upsd": {
+    "category": "b_apkbuild_upstream",
+    "instances": 1,
+    "units": [
+     "community/nut/upsmon.initd"
+    ]
+   },
+   "redis-openvas": {
+    "category": "plain",
+    "instances": 1,
+    "units": [
+     "community/ospd-openvas/ospd-openvas.initd"
+    ]
+   },
+   "udev": {
+    "category": "b_apkbuild_upstream",
+    "instances": 4,
+    "units": [
+     "community/barkery/barkery-weston.initd",
+     "community/nut/upsd.initd",
+     "community/sensorfw/sensorfw.initd",
+     "testing/repowerd/repowerd.initd"
+    ]
+   },
+   "udev-settle": {
+    "category": "plain",
+    "instances": 1,
+    "units": [
+     "testing/fenrir/fenrir.initd"
+    ]
+   }
+  },
+  "dead_need_units": [
+   "community/barkery/barkery-weston.initd",
+   "community/nut/upsd.initd",
+   "community/nut/upsmon.initd",
+   "community/ospd-openvas/ospd-openvas.initd",
+   "community/sensorfw/sensorfw.initd",
+   "community/shairport-sync/shairport-sync.initd",
+   "testing/fenrir/fenrir.initd",
+   "testing/repowerd/repowerd.initd"
+  ],
+  "declarants": 714,
+  "genuine_dead_need_tokens": [
+   "redis-openvas",
+   "udev-settle"
+  ],
+  "need_dynamic_excluded": [
+   "community/pulseaudio/pulseaudio.initd",
+   "main/distcc/distccd.initd",
+   "main/nfs-utils/nfs.initd",
+   "main/nfs-utils/nfsclient.initd",
+   "main/nfs-utils/nfsmount.initd"
+  ],
+  "scope": "all 997 frame units, static-need only (need-dynamic excluded)",
+  "sensitivity_including_need_dynamic": {
+   "declarants": 719,
+   "units_with_genuine_dead_need": 2
+  },
+  "units_with_dead_need_raw": 8,
+  "units_with_genuine_dead_need": 2
+ },
+ "per_keyword": {
+  "after": {
+   "F": 36,
+   "declarants": 529,
+   "genuine_F": 32
+  },
+  "before": {
+   "F": 24,
+   "declarants": 88,
+   "genuine_F": 20
+  },
+  "use": {
+   "F": 30,
+   "declarants": 285,
+   "genuine_F": 28
+  },
+  "want": {
+   "F": 3,
+   "declarants": 16,
+   "genuine_F": 3
+  }
+ },
+ "per_repo": {
+  "community": {
+   "F": 27,
+   "F_pct": 7.44,
+   "N": 336,
+   "U": 0,
+   "dead_token_instances": 39,
+   "distinct_dead_tokens": 28,
+   "distinct_genuine_tokens": 23,
+   "genuine_F": 21,
+   "genuine_pct": 5.79,
+   "genuine_token_instances": 29,
+   "n": 363,
+   "strict_F": 19,
+   "strict_pct": 5.23
+  },
+  "main": {
+   "F": 48,
+   "F_pct": 24.74,
+   "N": 146,
+   "U": 0,
+   "dead_token_instances": 77,
+   "distinct_dead_tokens": 36,
+   "distinct_genuine_tokens": 32,
+   "genuine_F": 47,
+   "genuine_pct": 24.23,
+   "genuine_token_instances": 72,
+   "n": 194,
+   "strict_F": 47,
+   "strict_pct": 24.23
+  },
+  "testing": {
+   "F": 8,
+   "F_pct": 5.44,
+   "N": 139,
+   "U": 0,
+   "dead_token_instances": 10,
+   "distinct_dead_tokens": 10,
+   "distinct_genuine_tokens": 5,
+   "genuine_F": 5,
+   "genuine_pct": 3.4,
+   "genuine_token_instances": 5,
+   "n": 147,
+   "strict_F": 5,
+   "strict_pct": 3.4
+  }
+ },
+ "pilot36": {
+  "F": 6,
+  "F_pct": 16.67,
+  "N": 30,
+  "U": 0,
+  "dead_token_instances": 9,
+  "distinct_dead_tokens": 8,
+  "distinct_genuine_tokens": 6,
+  "genuine_F": 6,
+  "genuine_pct": 16.67,
+  "genuine_token_instances": 7,
+  "n": 36,
+  "strict_F": 6,
+  "strict_pct": 16.67
+ },
+ "protocol_sha256": "286fab0ea4e9ed27d34b5c4ba7e8d029c3df939f046b41e8c906b814f555631b",
+ "rpc_rquotad_sensitivity": {
+  "distinct_genuine_tokens_if_counted": 46,
+  "genuine_token_instances_if_counted": 107,
+  "note": "frozen (c) prefix rule resolves rpc.rquotad; semantically rpc is a virtual, so counting it genuine adds 1 genuine token instance/distinct, unit genuine-F unchanged (nfs genuine via quota/ypbind)"
+ },
+ "snapshot": {
+  "aports_bytes": 14934668,
+  "aports_sha256": "df52823251b1e8a87705c513d764f106981cc0d234bad2cca65ee76dcf016c88",
+  "openrc_bytes": 277775,
+  "openrc_sha256": "bc956613454ef09b53d8080e6d1d2634d19276ab3c2195ef7fbcfda56e5b9f75"
+ },
+ "surplus": {
+  "F": 51,
+  "F_pct": 11.92,
+  "N": 377,
+  "U": 0,
+  "dead_token_instances": 77,
+  "distinct_dead_tokens": 46,
+  "distinct_genuine_tokens": 40,
+  "genuine_F": 46,
+  "genuine_pct": 10.75,
+  "genuine_token_instances": 67,
+  "n": 428,
+  "strict_F": 44,
+  "strict_pct": 10.28
+ },
+ "taxonomy_audit": {
+  "all_frame_dead_tokens_scanned": [
+   "X",
+   "adjtimex",
+   "alsasound",
+   "apache",
+   "avahi",
+   "avahi-daemon",
+   "bfilter",
+   "bird-lg-proxy",
+   "capi",
+   "cgconfig",
+   "checkfs",
+   "chrony",
+   "cloud-init",
+   "cloud-init-local",
+   "coldplug",
+   "consul",
+   "dev-settle",
+   "device-mapper",
+   "dhcp",
+   "esound",
+   "famd",
+   "hald",
+   "heartbeat",
+   "hotplug",
+   "ip6tables",
+   "isapnp",
+   "junkbuster",
+   "libvirtd",
+   "lm_sensors",
+   "lo",
+   "mman",
+   "mysql",
+   "ntpdportmap",
+   "nut-upsd",
+   "oops",
+   "openct",
+   "openrdate",
+   "opensmtpd",
+   "polipo",
+   "postfix_greylist",
+   "postgres",
+   "provide",
+   "qrtr-ns",
+   "quota",
+   "redis-openvas",
+   "rpc.rquotad",
+   "spamd",
+   "udev",
+   "udev-settle",
+   "vault",
+   "wwwoffled",
+   "xend",
+   "xinetd",
+   "ypbind",
+   "zaptel",
+   "zfs-import",
+   "zfs-mount"
+  ],
+  "apkbuild_files_scanned": 12870,
+  "apkbuild_install_hits_b": {
+   "ip6tables": [
+    "main/iptables/APKBUILD"
+   ],
+   "libvirtd": [
+    "community/libvirt/APKBUILD"
+   ],
+   "nut-upsd": [
+    "community/nut/APKBUILD"
+   ],
+   "spamd": [
+    "main/spamassassin/APKBUILD"
+   ]
+  },
+  "case_matches_a": [],
+  "category_distinct": {
+   "b_apkbuild_upstream": 9,
+   "c_instance": 1,
+   "e_package_name": 5,
+   "f_generic": 3,
+   "plain": 37
+  },
+  "category_instances": {
+   "b_apkbuild_upstream": 19,
+   "c_instance": 1,
+   "e_package_name": 9,
+   "f_generic": 4,
+   "plain": 93
+  },
+  "dead_token_instances": 126,
+  "distinct_dead_tokens": 55,
+  "dynamic_provide_lines_d": 0,
+  "dynamic_provide_templates_d": [],
+  "pkgname_expansion_hits_b": {},
+  "pkgname_install_targets_scanned": 400,
+  "resolved_b_distinct_total": 10,
+  "resolved_b_soft_census_distinct": 9
+ },
+ "universe": {
+  "aports_provide_tokens": 29,
+  "component_sum": 1085,
+  "initd_basenames": 983,
+  "overlap_total": 16,
+  "pairwise_overlaps": {
+   "aports_provide&upstream_base": [
+    "keymaps"
+   ],
+   "aports_provide&upstream_provide": [
+    "firewall",
+    "logger",
+    "net"
+   ],
+   "initd_basenames&aports_provide": [
+    "acpid",
+    "amazon-efs-mount-watchdog",
+    "chilli",
+    "redis",
+    "redis-sentinel",
+    "sockd",
+    "ucarp",
+    "usbip"
+   ],
+   "initd_basenames&upstream_base": [
+    "modules",
+    "rpcbind",
+    "sysctl"
+   ],
+   "upstream_base&upstream_provide": [
+    "urandom"
+   ]
+  },
+  "present_set": 1069,
+  "upstream_base_services": 63,
+  "upstream_dynamic_provide_templates": [],
+  "upstream_provide_tokens": 10
+ }
+}

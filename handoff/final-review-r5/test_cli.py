@@ -1,0 +1,291 @@
+import io
+import json
+import os
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'src'))
+import soft_lib
+
+
+class ParseTest(unittest.TestCase):
+    def test_use(self):
+        d, dyn = soft_lib.parse_decls('depend() {\n use dns logger\n}', soft_lib.SOFT)
+        self.assertEqual(d['use'], ['dns', 'logger'])
+        self.assertFalse(dyn)
+
+    def test_comment_line_ignored(self):
+        d, dyn = soft_lib.parse_decls('# use foo\ndepend() {\n use bar\n}', soft_lib.SOFT)
+        self.assertEqual(d['use'], ['bar'])
+
+    def test_dynamic_variable(self):
+        _d, dyn = soft_lib.parse_decls('depend() {\n use $FOO\n}', soft_lib.SOFT)
+        self.assertTrue(dyn)
+
+    def test_trailing_comment_cut(self):
+        d, _ = soft_lib.parse_decls('depend() {\n want cool # note\n}', soft_lib.SOFT)
+        self.assertEqual(d['want'], ['cool'])
+
+    def test_semicolon_chained(self):
+        d, _ = soft_lib.parse_decls('depend() {\n before display-manager; use dns\n}', soft_lib.SOFT)
+        self.assertEqual(d['before'], ['display-manager'])
+        self.assertEqual(d['use'], ['dns'])
+
+    def test_outside_depend_ignored(self):
+        d, dyn = soft_lib.parse_decls(
+            'use dns\ndepend() {\n after net\n}\nstart() {\n want foo\n}',
+            soft_lib.SOFT)
+        self.assertEqual({k: v for k, v in d.items() if v}, {'after': ['net']})
+        self.assertFalse(dyn)
+
+    def test_brace_next_line(self):
+        d, _ = soft_lib.parse_decls('depend()\n{\n after modemmanager\n}', soft_lib.SOFT)
+        self.assertEqual(d['after'], ['modemmanager'])
+
+    def test_continuation_line(self):
+        d, dyn = soft_lib.parse_decls(
+            'depend() {\n use dns \\\n squid apache2\n}', soft_lib.SOFT)
+        self.assertEqual(d['use'], ['dns', 'squid', 'apache2'])
+        self.assertFalse(dyn)
+
+    def test_chained_and_glob_dynamic(self):
+        d, _ = soft_lib.parse_decls('depend() {\n after net && before logger\n}', soft_lib.SOFT)
+        self.assertEqual(d['before'], ['logger'])
+        _d, dyn = soft_lib.parse_decls(
+            'depend() {\n ( cd /etc/init.d && before *; )\n}', soft_lib.SOFT)
+        self.assertTrue(dyn)
+
+    def test_dotted_token(self):
+        d, dyn = soft_lib.parse_decls('depend() {\n use agetty.tty1\n}', soft_lib.SOFT)
+        self.assertEqual(d['use'], ['agetty.tty1'])
+        self.assertFalse(dyn)
+
+    def test_quoted_static(self):
+        # Shell quote removal: "dns" is the static token dns.
+        d, dyn = soft_lib.parse_decls('depend() {\n use "dns"\n}', soft_lib.SOFT)
+        self.assertEqual(d['use'], ['dns'])
+        self.assertFalse(dyn)
+        _d, dyn = soft_lib.parse_decls('depend() {\n need "${needs}"\n}', ('need',))
+        self.assertTrue(dyn)
+
+    def test_keyword_whole_word(self):
+        d, dyn = soft_lib.parse_decls(
+            'depend() {\n use-foo bar\n after_x baz\n use dns\n}', soft_lib.SOFT)
+        self.assertEqual({k: v for k, v in d.items() if v}, {'use': ['dns']})
+        self.assertFalse(dyn)
+
+    def test_substitution_dynamic_not_split(self):
+        _d, dyn = soft_lib.parse_decls('depend() {\n use $(echo dns)\n}', soft_lib.SOFT)
+        self.assertTrue(dyn)
+        d, dyn = soft_lib.parse_decls(
+            'depend() {\n if [ "$(get_config x)" = y ]; then use dns; fi\n}', soft_lib.SOFT)
+        self.assertEqual(d['use'], ['dns'])
+
+    def test_comment_brace_ignored(self):
+        d, _ = soft_lib.parse_decls(
+            'depend() {\n use dns # } not a brace\n use logger\n}', soft_lib.SOFT)
+        self.assertEqual(d['use'], ['dns', 'logger'])
+
+    def test_last_depend_wins(self):
+        d, _ = soft_lib.parse_decls(
+            'depend() {\n use a\n}\ndepend() {\n use b\n}', soft_lib.SOFT)
+        self.assertEqual(d['use'], ['b'])
+
+    def test_unquoted_brace_substitution_not_split(self):
+        # r4 FAIL: {/} group separators must not chop ${...}; the
+        # following static token must survive (dynamic marked).
+        d, dyn = soft_lib.parse_decls(
+            'depend() {\n use ${a:-b c} dns\n}', soft_lib.SOFT)
+        self.assertEqual(d['use'], ['dns']); self.assertTrue(dyn)
+        d, dyn = soft_lib.parse_decls(
+            'depend() {\n need ${extra} broken_svc\n use dns\n}',
+            ('need', 'use'))
+        self.assertEqual(d['need'], ['broken_svc'])
+        self.assertEqual(d['use'], ['dns']); self.assertTrue(dyn)
+        txt = 'depend() {\n provide svc-${name}\n use dns\n}'
+        self.assertEqual(soft_lib.dynamic_provide_templates(txt),
+                         ['svc-${name}'])
+        d, dyn = soft_lib.parse_decls(txt, soft_lib.SOFT)
+        self.assertEqual(d['use'], ['dns']); self.assertFalse(dyn)
+
+    def test_nested_substitution_quotes(self):
+        d, dyn = soft_lib.parse_decls(
+            'depend() {\n use $(echo "a b") dns\n}', soft_lib.SOFT)
+        self.assertEqual(d['use'], ['dns']); self.assertTrue(dyn)
+        d, dyn = soft_lib.parse_decls(
+            'depend() {\n use ${a:-$(echo b c)} dns\n}', soft_lib.SOFT)
+        self.assertEqual(d['use'], ['dns']); self.assertTrue(dyn)
+        d, dyn = soft_lib.parse_decls(
+            "depend() {\n use '$(not subst)' dns\n}", soft_lib.SOFT)
+        self.assertEqual(d['use'], ['dns']); self.assertTrue(dyn)
+
+    def test_need_excluded_from_soft(self):
+        d, _ = soft_lib.parse_decls('depend() {\n need net\n use dns\n}', soft_lib.SOFT)
+        self.assertNotIn('need', {k: v for k, v in d.items() if v})
+
+
+class TaxonomyTest(unittest.TestCase):
+    PRESENT = {'net', 'dns', 'rpc', 'mariadb'}
+    PKGS = {'opensmtpd', 'chrony'}
+
+    def test_b_resolved(self):
+        # Evidence set injected, not read from the snapshot list.
+        self.assertEqual(
+            soft_lib.taxonomy_category('svc-x', self.PRESENT, self.PKGS,
+                                       resolved_b={'svc-x': 'evidence'}),
+            'b_apkbuild_upstream')
+        self.assertEqual(
+            soft_lib.taxonomy_category('svc-x', self.PRESENT, self.PKGS,
+                                       resolved_b={}),
+            'plain')
+
+    def test_a_case(self):
+        self.assertEqual(
+            soft_lib.taxonomy_category('NET', self.PRESENT, self.PKGS),
+            'a_case')
+
+    def test_c_instance(self):
+        # Pure prefix rule, no token list: net present resolves net.eth0,
+        # absent prefix does not resolve.
+        present = self.PRESENT | {'net'}
+        self.assertEqual(
+            soft_lib.taxonomy_category('net.eth0', present, self.PKGS),
+            'c_instance')
+        self.assertEqual(
+            soft_lib.taxonomy_category('nope.eth0', present, self.PKGS),
+            'plain')
+
+    def test_e_pure_package_membership(self):
+        self.assertEqual(
+            soft_lib.taxonomy_category('somepkg', self.PRESENT, {'somepkg'}),
+            'e_package_name')
+        self.assertEqual(
+            soft_lib.taxonomy_category('somepkg', self.PRESENT, set()),
+            'plain')
+
+    def test_b_priority_over_e(self):
+        # cloud-init shape: package name AND (b)-resolved -> (b) wins.
+        self.assertEqual(
+            soft_lib.taxonomy_category('cloud-init', self.PRESENT, {'cloud-init'}),
+            'b_apkbuild_upstream')
+
+    def test_dynamic_provide_extraction(self):
+        txt = 'depend() {\n provide net.$iface dns\n provide "svc-${name}"\n}'
+        self.assertEqual(soft_lib.dynamic_provide_templates(txt),
+                         ['net.$iface', 'svc-${name}'])
+        self.assertEqual(
+            soft_lib.taxonomy_category('net.eth0', set(), set(),
+                                       soft_lib.dynamic_provide_templates(txt)),
+            'd_dynamic_provide')
+
+    def test_need_logic_and_dynamic(self):
+        rec = soft_lib.unit_record(
+            'main/x/x.initd',
+            'depend() {\n need net redis-openvas nut-upsd\n use dns\n}',
+            self.PRESENT, self.PKGS)
+        self.assertEqual(rec['need_dead_tokens'], ['nut-upsd', 'redis-openvas'])
+        # nut-upsd resolved via (b) evidence; redis-openvas genuine.
+        self.assertEqual(rec['need_genuine_dead_tokens'], ['redis-openvas'])
+        _d, dyn = soft_lib.parse_decls(
+            'depend() {\n need net ${extra}\n use dns\n}', ('need',))
+        self.assertTrue(dyn)
+        _d, dyn_soft = soft_lib.parse_decls(
+            'depend() {\n need net ${extra}\n use dns\n}', soft_lib.SOFT)
+        self.assertFalse(dyn_soft)
+
+    def test_e_package(self):
+        self.assertEqual(
+            soft_lib.taxonomy_category('chrony', self.PRESENT, self.PKGS),
+            'e_package_name')
+
+    def test_f_generic(self):
+        self.assertEqual(
+            soft_lib.taxonomy_category('dhcp', self.PRESENT, self.PKGS),
+            'f_generic')
+
+    def test_d_dynamic_provide(self):
+        self.assertEqual(
+            soft_lib.taxonomy_category('svc-eth0', self.PRESENT, self.PKGS,
+                                       ['svc-$iface']),
+            'd_dynamic_provide')
+        self.assertEqual(
+            soft_lib.taxonomy_category('mysql', self.PRESENT, self.PKGS,
+                                       ['svc-$iface']),
+            'plain')
+
+    def test_plain(self):
+        self.assertEqual(
+            soft_lib.taxonomy_category('mysql', self.PRESENT, self.PKGS),
+            'plain')
+
+    def test_unit_genuine_strict(self):
+        rec = soft_lib.unit_record(
+            'main/x/x.initd', 'depend() {\n after mysql dhcp ip6tables\n}\n',
+            self.PRESENT, self.PKGS)  # ip6tables via RESOLVED_B evidence
+        self.assertEqual(rec['dead_tokens'], ['dhcp', 'ip6tables', 'mysql'])
+        self.assertEqual(rec['genuine_tokens'], ['dhcp', 'mysql'])
+        self.assertEqual(rec['strict_tokens'], ['mysql'])
+        self.assertTrue(rec['genuine_F'] and rec['strict_F'])
+
+
+def _tar(path, files):
+    with tarfile.open(path, 'w:gz') as tf:
+        for name, txt in files.items():
+            data = txt.encode()
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+
+
+class CliTest(unittest.TestCase):
+    def test_cli_synthetic_snapshot(self):
+        with tempfile.TemporaryDirectory() as td:
+            aports = os.path.join(td, 'aports.tar.gz')
+            openrc = os.path.join(td, 'openrc.tar.gz')
+            _tar(aports, {
+                'aports-master/main/a/a.initd':
+                    'depend() {\n use dns mysql\n need net\n}',
+                'aports-master/main/b/b.initd':
+                    'depend() {\n after net\n provide dns\n}',
+                'aports-master/main/a/APKBUILD': 'pkgname=a\n',
+            })
+            _tar(openrc, {
+                'openrc-0.64.3/init.d/net.in':
+                    'depend() {\n provide net\n}',
+            })
+            proc = subprocess.run(
+                [sys.executable,
+                 os.path.join(ROOT, 'src/alpine_openrc_soft_check.py'),
+                 aports, openrc, '--json'],
+                capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 1, proc.stderr)  # genuine-F>0
+            out = json.loads(proc.stdout)
+            self.assertEqual(out['eligible'], 2)
+            self.assertEqual(out['census']['F'], 1)
+            self.assertEqual(out['census']['genuine_F'], 1)
+            self.assertEqual(out['flagged'],
+                             [{'path': 'main/a/a.initd',
+                               'genuine_tokens': ['mysql']}])
+
+
+@unittest.skipUnless(os.path.exists(os.path.join(ROOT, 'raw/aports-master.tar.gz')),
+                     'frozen snapshot not present (review pack)')
+class SnapshotTest(unittest.TestCase):
+    def test_census_headline(self):
+        units, present, _u, _a, packages = soft_lib.load(
+            os.path.join(ROOT, 'raw/aports-master.tar.gz'),
+            os.path.join(ROOT, 'raw/openrc-0.64.3.tar.gz'))
+        eligible = soft_lib.eligible_order(units)
+        recs = [soft_lib.unit_record(p, units[p], present, packages)
+                for p in eligible]
+        stats = soft_lib.slice_stats(recs)
+        self.assertEqual((stats['n'], stats['F'], stats['genuine_F'],
+                          stats['strict_F']), (704, 83, 73, 71))
+
+
+if __name__ == '__main__':
+    unittest.main()

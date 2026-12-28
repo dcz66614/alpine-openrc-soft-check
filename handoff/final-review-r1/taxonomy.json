@@ -1,0 +1,514 @@
+{
+ "X": {
+  "apkbuild_install_hits": [],
+  "category": "f_generic",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "community/open-vm-tools/open-vm-tools.initd"
+  ]
+ },
+ "adjtimex": {
+  "apkbuild_install_hits": [],
+  "category": "e_package_name",
+  "instances": 1,
+  "package_dir_exists": true,
+  "units": [
+   "main/memcached/memcached.initd"
+  ]
+ },
+ "alsasound": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "main/aumix/aumix.initd"
+  ]
+ },
+ "apache": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 2,
+  "package_dir_exists": false,
+  "units": [
+   "community/daemontools-encore/svscan.initd",
+   "testing/daemontools/svscan.initd"
+  ]
+ },
+ "avahi": {
+  "apkbuild_install_hits": [],
+  "category": "e_package_name",
+  "instances": 1,
+  "package_dir_exists": true,
+  "units": [
+   "community/phodav/spice-webdavd.initd"
+  ]
+ },
+ "avahi-daemon": {
+  "apkbuild_install_hits": [],
+  "category": "b_apkbuild_upstream",
+  "instances": 3,
+  "package_dir_exists": false,
+  "units": [
+   "main/openldap/lloadd.initd",
+   "main/openldap/slapd.initd",
+   "testing/ipp-usb/ipp-usb.initd"
+  ]
+ },
+ "bird-lg-proxy": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "community/bird-lg-go/bird-lg-go.initd"
+  ]
+ },
+ "capi": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "main/asterisk/asterisk.initd"
+  ]
+ },
+ "cgconfig": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "community/libvirt/libvirt.initd"
+  ]
+ },
+ "checkfs": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 9,
+  "package_dir_exists": false,
+  "units": [
+   "main/busybox/mdev.initd",
+   "main/cryptsetup/dmcrypt.initd",
+   "main/lvm2/lvm.initd",
+   "main/mdadm/mdadm-raid.initd",
+   "main/mdevd/mdevd-init.initd",
+   "main/mdevd/mdevd.initd",
+   "main/multipath-tools/multipath.initd",
+   "main/openrc/hwdrivers.initd",
+   "main/openrc/modloop.initd"
+  ]
+ },
+ "chrony": {
+  "apkbuild_install_hits": [],
+  "category": "e_package_name",
+  "instances": 2,
+  "package_dir_exists": true,
+  "units": [
+   "community/lua-cqueues-pushy/cqpushy.initd",
+   "main/bmd-tools/bmd-streamer.initd"
+  ]
+ },
+ "cloud-init": {
+  "apkbuild_install_hits": [],
+  "category": "b_apkbuild_upstream",
+  "instances": 3,
+  "package_dir_exists": true,
+  "units": [
+   "community/cloud-init/cloud-init-hotplugd.initd",
+   "community/incus-feature/incus-feature-agent.initd",
+   "community/incus/incus-agent.initd"
+  ]
+ },
+ "cloud-init-local": {
+  "apkbuild_install_hits": [],
+  "category": "b_apkbuild_upstream",
+  "instances": 2,
+  "package_dir_exists": false,
+  "units": [
+   "community/incus-feature/incus-feature-agent.initd",
+   "community/incus/incus-agent.initd"
+  ]
+ },
+ "coldplug": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 7,
+  "package_dir_exists": false,
+  "units": [
+   "community/neard/neard.initd",
+   "main/alsa-utils/alsa.initd",
+   "main/aumix/aumix.initd",
+   "main/bluez/bluetooth.initd",
+   "main/bluez/rfcomm.initd",
+   "main/util-linux/rfkill.initd",
+   "testing/ruuvi-prometheus/ruuvi-prometheus.initd"
+  ]
+ },
+ "consul": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "community/consul-template/consul-template.initd"
+  ]
+ },
+ "dev-settle": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 3,
+  "package_dir_exists": false,
+  "units": [
+   "main/macifrename/macifrename.initd",
+   "main/openrc/networking.initd",
+   "testing/interception-tools/udevmon.initd"
+  ]
+ },
+ "device-mapper": {
+  "apkbuild_install_hits": [],
+  "category": "e_package_name",
+  "instances": 3,
+  "package_dir_exists": true,
+  "units": [
+   "main/device-mapper/dmeventd.initd",
+   "main/lvm2/lvm.initd",
+   "main/multipath-tools/multipath.initd"
+  ]
+ },
+ "dhcp": {
+  "apkbuild_install_hits": [],
+  "category": "f_generic",
+  "instances": 2,
+  "package_dir_exists": false,
+  "units": [
+   "main/xen/xendomains.initd",
+   "main/xen/xenstored.initd"
+  ]
+ },
+ "esound": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "community/mpd/mpd.initd"
+  ]
+ },
+ "famd": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "main/lighttpd/lighttpd.initd"
+  ]
+ },
+ "hald": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 2,
+  "package_dir_exists": false,
+  "units": [
+   "main/openldap/lloadd.initd",
+   "main/openldap/slapd.initd"
+  ]
+ },
+ "heartbeat": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "main/drbd-utils/drbd.initd"
+  ]
+ },
+ "hotplug": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 4,
+  "package_dir_exists": false,
+  "units": [
+   "main/alsa-utils/alsa.initd",
+   "main/aumix/aumix.initd",
+   "main/gpm/gpm.initd",
+   "main/util-linux/rfkill.initd"
+  ]
+ },
+ "ip6tables": {
+  "apkbuild_install_hits": [
+   "main/iptables/APKBUILD"
+  ],
+  "category": "b_apkbuild_upstream",
+  "instances": 4,
+  "package_dir_exists": false,
+  "units": [
+   "community/libvirt/libvirt.initd",
+   "community/miniupnpd/miniupnpd.initd",
+   "community/ufw/ufw.initd",
+   "main/ipset/ipset.initd"
+  ]
+ },
+ "isapnp": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 2,
+  "package_dir_exists": false,
+  "units": [
+   "main/alsa-utils/alsa.initd",
+   "main/util-linux/rfkill.initd"
+  ]
+ },
+ "libvirtd": {
+  "apkbuild_install_hits": [
+   "community/libvirt/APKBUILD"
+  ],
+  "category": "b_apkbuild_upstream",
+  "instances": 2,
+  "package_dir_exists": false,
+  "units": [
+   "community/libvirt/libvirt-guests.initd",
+   "testing/wok/wokd.initd"
+  ]
+ },
+ "lm_sensors": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 4,
+  "package_dir_exists": false,
+  "units": [
+   "community/cpufreqd/cpufreqd.initd",
+   "main/lm-sensors/fancontrol.initd",
+   "main/lm-sensors/sensord.initd",
+   "testing/hddfancontrol/hddfancontrol.initd"
+  ]
+ },
+ "lo": {
+  "apkbuild_install_hits": [],
+  "category": "f_generic",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "community/hylafaxplus/hylafaxplus.initd"
+  ]
+ },
+ "mysql": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 10,
+  "package_dir_exists": false,
+  "units": [
+   "community/addrwatch/addrwatch-mysql.initd",
+   "community/forgejo-lts/forgejo.initd",
+   "community/forgejo/forgejo.initd",
+   "community/gitea/gitea.initd",
+   "community/jenkins/jenkins.initd",
+   "community/zabbix/zabbix-server.initd",
+   "main/apache2/apache2.initd",
+   "main/asterisk/asterisk.initd",
+   "main/dovecot/dovecot.initd",
+   "main/lighttpd/lighttpd.initd"
+  ]
+ },
+ "ntpdportmap": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "community/libvirt/libvirt.initd"
+  ]
+ },
+ "openct": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "main/pcsc-lite/pcscd.initd"
+  ]
+ },
+ "openrdate": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "main/memcached/memcached.initd"
+  ]
+ },
+ "opensmtpd": {
+  "apkbuild_install_hits": [],
+  "category": "e_package_name",
+  "instances": 2,
+  "package_dir_exists": true,
+  "units": [
+   "main/dkimproxy/dkimproxy.in.initd",
+   "main/dkimproxy/dkimproxy.out.initd"
+  ]
+ },
+ "postfix_greylist": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "main/postfix/postfix.initd"
+  ]
+ },
+ "postgres": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "community/quassel/quasselcore.initd"
+  ]
+ },
+ "provide": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "testing/stalwart-mail/stalwart-mail.initd"
+  ]
+ },
+ "qrtr-ns": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 2,
+  "package_dir_exists": false,
+  "units": [
+   "community/rmtfs/rmtfs.initd",
+   "community/tqftpserv/tqftpserv.initd"
+  ]
+ },
+ "quota": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 5,
+  "package_dir_exists": false,
+  "units": [
+   "main/nfs-utils/nfs.initd",
+   "main/nfs-utils/rpc.gssd.initd",
+   "main/nfs-utils/rpc.idmapd.initd",
+   "main/nfs-utils/rpc.statd.initd",
+   "main/nfs-utils/rpc.svcgssd.initd"
+  ]
+ },
+ "rpc.rquotad": {
+  "apkbuild_install_hits": [],
+  "category": "c_instance",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "main/nfs-utils/nfs.initd"
+  ]
+ },
+ "spamd": {
+  "apkbuild_install_hits": [
+   "main/spamassassin/APKBUILD"
+  ],
+  "category": "b_apkbuild_upstream",
+  "instances": 2,
+  "package_dir_exists": false,
+  "units": [
+   "community/daemontools-encore/svscan.initd",
+   "testing/daemontools/svscan.initd"
+  ]
+ },
+ "udev": {
+  "apkbuild_install_hits": [],
+  "category": "b_apkbuild_upstream",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "main/pcsc-lite/pcscd.initd"
+  ]
+ },
+ "udev-settle": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 2,
+  "package_dir_exists": false,
+  "units": [
+   "community/rmtfs/rmtfs.initd",
+   "main/wpa_supplicant/wpa_supplicant.initd"
+  ]
+ },
+ "vault": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "community/consul-template/consul-template.initd"
+  ]
+ },
+ "xend": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 3,
+  "package_dir_exists": false,
+  "units": [
+   "main/xen/xen-pci.initd",
+   "main/xen/xendomains.initd",
+   "main/xen/xenstored.initd"
+  ]
+ },
+ "xinetd": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "main/rpcbind/rpcbind.initd"
+  ]
+ },
+ "ypbind": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 9,
+  "package_dir_exists": false,
+  "units": [
+   "main/distcc/distccd.initd",
+   "main/nfs-utils/nfs.initd",
+   "main/nfs-utils/nfsclient.initd",
+   "main/nfs-utils/nfsmount.initd",
+   "main/nfs-utils/rpc.gssd.initd",
+   "main/nfs-utils/rpc.idmapd.initd",
+   "main/nfs-utils/rpc.statd.initd",
+   "main/nfs-utils/rpc.svcgssd.initd",
+   "main/postfix/postfix.initd"
+  ]
+ },
+ "zaptel": {
+  "apkbuild_install_hits": [],
+  "category": "plain",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "main/asterisk/asterisk.initd"
+  ]
+ },
+ "zfs-import": {
+  "apkbuild_install_hits": [],
+  "category": "b_apkbuild_upstream",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "testing/zrepl/zrepl.initd"
+  ]
+ },
+ "zfs-mount": {
+  "apkbuild_install_hits": [],
+  "category": "b_apkbuild_upstream",
+  "instances": 1,
+  "package_dir_exists": false,
+  "units": [
+   "testing/zrepl/zrepl.initd"
+  ]
+ }
+}
