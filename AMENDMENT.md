@@ -143,3 +143,20 @@ apkbuilds). verify.py now recomputes parser controls via
 run_main.controls() instead of only trusting summary.json.
 Headline unchanged: F 83/704, genuine-F 73/704, strict 71/704.
 Controls 36/36, tests 43/43, verify 113/113.
+
+## r8 correction (2026-12-28, Gemini REVISE)
+
+Documentation/verify only; no count changes (genuine-F 73/704).
+RESULTS/BRIEF/TAXONOMY_AUDIT/paper now state: reversing all six
+upstream-(b) calls raises full-frame genuine dead-need to 7/714
+(udev alone 6/714); channel (b) splits 4 APKBUILD install-target
+hits re-derived from the snapshot + 6 upstream recorded-evidence
+tokens, each gated on its evidencing package; the present set
+counts all 63 OpenRC init.d/*.in basenames unfiltered by the
+Alpine/Linux install subset (conservative for genuine-F);
+eval/source/indirect-variable-built declarations are outside the
+static grammar. verify 113 -> 117 checks: raw dead-token
+occurrences 127 recomputed from units, CLI --json
+len(resolved_b)==10, 7/714 present in RESULTS/BRIEF, and raw
+full-frame reload (997 frame / 704 eligible / 1069 present /
+resolved_b 10) from the frozen tarballs. Tests 43/43.

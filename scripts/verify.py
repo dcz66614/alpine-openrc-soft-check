@@ -243,6 +243,21 @@ def main():
     ck('r6 d plain not dynamic', _sl._template_pattern('plain') is None)
     ck('r6 load no hardcoded aports-master', "len('aports-master/')" not in open(os.path.join(ROOT,'src/soft_lib.py')).read())
 
+    # Gemini r8 checks (4): raw-127, CLI resolved_b, 7/714, raw reload
+    ck('r8 raw occurrences 127 recomputed from units',
+       sum(1 for r in units for kw in ('use','after','before','want')
+           for tok in r['soft'].get(kw, []) if tok in r['dead_tokens']) == 127)
+    ck('r8 CLI resolved_b == 10', len(cout.get('resolved_b', {})) == 10)
+    ck('r8 docs state 7/714',
+       '7/714' in results and '7/714' in open(os.path.join(ROOT,'BRIEF.md')).read())
+    _units, _present, _univ, _apk, _pkgs = _sl.load(
+        os.path.join(ROOT,'raw/aports-master.tar.gz'),
+        os.path.join(ROOT,'raw/openrc-0.64.3.tar.gz'))
+    ck('r8 raw full-frame reload 997/704/1069/b10',
+       len(_units) == 997 and len(_sl.eligible_order(_units)) == 704
+       and len(_present) == 1069
+       and len(_sl.derive_resolved_b(_units, _present, _apk)) == 10)
+
     passed = sum(ok for _n, ok in CHECKS)
     print(f'verify {passed}/{len(CHECKS)}')
     return 0 if passed == len(CHECKS) else 1

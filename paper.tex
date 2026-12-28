@@ -55,7 +55,7 @@ dead token (55) was audited against channels: (a) case match,
 (reported, genuine), (f) generic role (genuine, excluded from
 strict). Parser counts only \texttt{depend()} declarations, including
 semicolon/\&\&-chained and backslash-continued commands;
-controls 36/36, tests 43/43.
+controls 36/36, tests 43/43, verify 117/117.
 
 \section{Results}
 \begin{table}[h]
@@ -104,7 +104,7 @@ installed under another name; six upstream-installed (b) tokens
 zfs-mount, udev) rest on build-system evidence rather than unpacked
 upstream tarballs — reversing all six raises genuine-F to at
 most 78/704 (udev alone does not move soft genuine-F, but would
-raise full-frame genuine dead-need to 6/714); the estimand is name resolvability in the frozen
+raise full-frame genuine dead-need to 6/714, all six to 7/714); the estimand is name resolvability in the frozen
 snapshot, not observed boot impact. A lint in aports CI resolving
 soft targets against the same present set would catch the plain
 majority; the checker here is a measurement instrument, and

@@ -37,8 +37,9 @@ judgement surface; reversing all six would raise genuine-F from
 73/704 to at most 78/704 (units whose only dead tokens are
 upstream-(b): ipp-usb, incus-agent, incus-feature-agent,
 cloud-init-hotplugd, zrepl — pcscd stays genuine via openct, so
-udev alone does not move soft genuine-F; but reversing udev would
-raise full-frame genuine dead-need from 2/714 to 6/714).
+udev alone does not move soft genuine-F; reversing udev would
+raise full-frame genuine dead-need from 2/714 to 6/714, and
+reversing all six upstream calls to 7/714).
 (c) rpc.rquotad: prefix `rpc` present via rpcbind `provide rpc`;
 semantically a virtual, not an instance family — frozen-rule
 resolution with caveat; counting it genuine would give 107 genuine

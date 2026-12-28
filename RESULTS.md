@@ -64,14 +64,20 @@ Including the need-dynamic units: 2/719 (sensitivity, summary.json).
 Soft-eligible subset only: genuine dead-need 1/554. Soft genuine
 73/704 vs hard genuine 2/714: the policed field is clean, the
 silent fields rot. If the udev upstream-(b) call were reversed,
-full-frame genuine dead-need would rise to 6/714.
+full-frame genuine dead-need would rise to 6/714; reversing
+all six upstream-(b) calls (udev 4 units + avahi-daemon 1 unit)
+would raise it to **7/714**.
 
 ## Taxonomy summary
 
 126 dead instances partition: (b) APKBUILD/upstream-installed 19
-(9 distinct in the soft census; recorded (b) evidence holds 10
-distinct incl. need-only nut-upsd, applied only when the
-evidencing package is in the snapshot -- all ten are here),
+(9 distinct in the soft census; channel (b) holds 10 distinct
+incl. need-only nut-upsd = 4 APKBUILD install-target hits
+re-derived from the snapshot (ip6tables, spamd, libvirtd,
+nut-upsd) + 6 upstream-installed tokens on recorded evidence
+(avahi-daemon, cloud-init, cloud-init-local, zfs-import,
+zfs-mount, udev), each applied only when its evidencing
+package is in the snapshot -- all ten are here),
 (c) instance-prefix 1, (e) package-name 9,
 (f) generic 4, plain 93. (e) is reported only when no earlier
 channel resolves: cloud-init is both a package name and
@@ -99,7 +105,15 @@ it genuine would make genuine tokens 107 instances / 46 distinct,
 unit genuine-F unchanged (nfs genuine via quota/ypbind). Dynamic soft declarations are ineligible by construction
 (incl. makedumpfile/kdump `before *` after the r1 parser correction;
 see AMENDMENT.md). Parser counts only depend() declarations,
-including chained/continued commands. Estimand is name resolvability in the frozen
+including chained/continued commands; declarations built via
+eval, source/. of another file, or indirect variable expansion
+are outside the static grammar (such units are dynamic/ineligible
+when the token is non-literal, and a sourced depend() is not
+followed). The present set counts every OpenRC upstream
+init.d/*.in basename (63) without filtering to the subset
+Alpine's openrc package actually installs on Linux; that can
+only overstate presence and understate dead names (conservative
+for genuine-F), and is disclosed rather than modelled. Estimand is name resolvability in the frozen
 snapshot, not observed boot impact.
 
 ## Reproduce
@@ -108,4 +122,4 @@ snapshot, not observed boot impact.
 taxonomy.json; `python3 scripts/verify.py` checks them;
 `python3 src/alpine_openrc_soft_check.py raw/aports-master.tar.gz
 raw/openrc-0.64.3.tar.gz` prints F 83/704, genuine-F 73/704,
-genuine-strict-F 71/704 plus flagged units, exit 1 (genuine-F>0). Parser controls 36/36, tests 43/43.
+genuine-strict-F 71/704 plus flagged units, exit 1 (genuine-F>0). Parser controls 36/36, tests 43/43, verify 117/117.
