@@ -337,6 +337,35 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(proc.returncode, 1 if want_genuine else 0)
 
 
+class ChannelDTest(unittest.TestCase):
+    """Gemini r6: dynamic-provide template matching (channel d)."""
+    def cat(self, tpl, tok):
+        return soft_lib.taxonomy_category(tok, set(), set(), [tpl], {})
+    def test_d_brace_template(self):
+        self.assertEqual(self.cat('net.${iface}', 'net.eth0'), 'd_dynamic_provide')
+    def test_d_nested_paren_template(self):
+        self.assertEqual(self.cat('svc-$(echo (a) b)', 'svc-x'), 'd_dynamic_provide')
+    def test_d_nested_brace_paren_template(self):
+        self.assertEqual(self.cat('svc-${a:-$(echo b)}', 'svc-y'), 'd_dynamic_provide')
+    def test_d_backtick_template(self):
+        self.assertEqual(self.cat('svc-`echo x`', 'svc-z'), 'd_dynamic_provide')
+    def test_d_var_and_star_templates(self):
+        self.assertEqual(self.cat('svc-$name', 'svc-q'), 'd_dynamic_provide')
+        self.assertEqual(self.cat('svc-*', 'svc-w'), 'd_dynamic_provide')
+    def test_d_plain_template_no_match(self):
+        self.assertIsNone(soft_lib._template_pattern('plain'))
+        self.assertEqual(self.cat('plain', 'plain'), 'plain')
+    def test_load_generic_tarball_prefix(self):
+        with tempfile.TemporaryDirectory() as td:
+            aports=os.path.join(td,'a.tar.gz'); openrc=os.path.join(td,'o.tar.gz')
+            _tar(aports, {'aports-abc123/main/a/a.initd':'depend() {\n use dns\n}',
+                          'aports-abc123/main/a/APKBUILD':'pkgname=a\n'})
+            _tar(openrc, {'openrc-0.64.3/init.d/net.in':'depend() {\n provide net\n}'})
+            units,present,_u,apkbuilds,packages=soft_lib.load(aports,openrc)
+            self.assertIn('main/a/a.initd', units)
+            self.assertIn('main/a/APKBUILD', apkbuilds)
+
+
 @unittest.skipUnless(os.path.exists(os.path.join(ROOT, 'raw/aports-master.tar.gz')),
                      'frozen snapshot not present (review pack)')
 class SnapshotTest(unittest.TestCase):

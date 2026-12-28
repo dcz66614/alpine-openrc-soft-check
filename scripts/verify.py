@@ -186,8 +186,8 @@ def main():
          os.path.join(ROOT, 'tests'), '-v'],
         capture_output=True, text=True)
     ck('unittest exit 0', proc.returncode == 0)
-    ck('unittest count == 35', 'Ran ' in proc.stderr
-       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 35)
+    ck('unittest count == 42', 'Ran ' in proc.stderr
+       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 42)
     ck('unittest none skipped (snapshot present)',
        'skipped=' not in proc.stderr and 'OK' in proc.stderr)
 
@@ -226,6 +226,17 @@ def main():
     ck('CLI flagged 73 genuine 73/704',
        len(cout.get('flagged', [])) == 73
        and cout.get('census', {}).get('genuine_F') == 73)
+
+    # Gemini r6 channel-(d) / prefix checks (7)
+    sys.path.insert(0, os.path.join(ROOT, 'src'))
+    import soft_lib as _sl
+    ck('r6 d brace template', _sl.taxonomy_category('net.eth0', set(), set(), ['net.${iface}'], {}) == 'd_dynamic_provide')
+    ck('r6 d nested paren template', _sl.taxonomy_category('svc-x', set(), set(), ['svc-$(echo (a) b)'], {}) == 'd_dynamic_provide')
+    ck('r6 d nested brace template', _sl.taxonomy_category('svc-y', set(), set(), ['svc-${a:-$(echo b)}'], {}) == 'd_dynamic_provide')
+    ck('r6 d backtick template', _sl.taxonomy_category('svc-z', set(), set(), ['svc-`echo x`'], {}) == 'd_dynamic_provide')
+    ck('r6 d var/star templates', _sl.taxonomy_category('svc-q', set(), set(), ['svc-$name'], {}) == 'd_dynamic_provide' and _sl.taxonomy_category('svc-w', set(), set(), ['svc-*'], {}) == 'd_dynamic_provide')
+    ck('r6 d plain not dynamic', _sl._template_pattern('plain') is None)
+    ck('r6 load no hardcoded aports-master', "len('aports-master/')" not in open(os.path.join(ROOT,'src/soft_lib.py')).read())
 
     passed = sum(ok for _n, ok in CHECKS)
     print(f'verify {passed}/{len(CHECKS)}')

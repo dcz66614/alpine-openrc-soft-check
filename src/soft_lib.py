@@ -303,8 +303,13 @@ def load(aports_path, openrc_path):
     for m in tf.getmembers():
         if not m.isfile():
             continue
-        path = m.name[len('aports-master/'):] if m.name.startswith('aports-master/') else m.name
+        path = m.name
         parts = path.split('/')
+        if parts and parts[0] not in ('main', 'community', 'testing'):
+            # Generic tarball top-level dir (aports-master/, aports-<sha>/,
+            # etc.): strip exactly one leading component, never hardcode it.
+            parts = parts[1:]
+            path = '/'.join(parts)
         if len(parts) < 3 or parts[0] not in ('main', 'community', 'testing'):
             continue  # frame is the three aports repos only
         packages.add(parts[1])
@@ -385,15 +390,39 @@ def taxonomy_category(token, present, packages, dynamic_templates=(), resolved_b
     if '.' in token and token.split('.')[0] in present:
         return 'c_instance'
     for tpl in dynamic_templates:
-        pat = re.escape(tpl)
-        pat = re.sub(r'\\\$\([^)]*\)|\\\$\{[^}]*\}|\\\$[A-Za-z_][A-Za-z0-9_]*|\\\*|\\`[^`]*\\`', '.+', pat)
-        if pat != re.escape(tpl) and re.fullmatch(pat, token):
+        pat = _template_pattern(tpl)
+        if pat is not None and re.fullmatch(pat, token):
             return 'd_dynamic_provide'
     if token in GENERIC_F:
         return 'f_generic'
     if token in packages:
         return 'e_package_name'
     return 'plain'
+
+
+def _template_pattern(tpl):
+    """Regex for a dynamic provide template, or None if not dynamic.
+
+    Dynamic spans ($(...), ${...}, backticks, $var, *) become .+
+    using the same context-stack scanner as the parser, so nested
+    parentheses/braces and quotes inside substitutions are consumed
+    whole -- the old [^)]*/[^}]* regex truncated nested spans and
+    silently failed to match (Gemini r6)."""
+    out=[]; stack=[]; i=0; dynamic=False
+    while i < len(tpl):
+        if not stack and tpl[i]=='*':
+            out.append('.+'); dynamic=True; i+=1; continue
+        if not stack and tpl[i]=='$' and i+1<len(tpl) and (tpl[i+1].isalpha() or tpl[i+1]=='_'):
+            j=i+1
+            while j<len(tpl) and (tpl[j].isalnum() or tpl[j]=='_'): j+=1
+            out.append('.+'); dynamic=True; i=j; continue
+        nxt,used=_advance_stack(stack,tpl,i)
+        if used:
+            if not stack:
+                out.append('.+'); dynamic=True
+            i=nxt; continue
+        out.append(re.escape(tpl[i])); i+=1
+    return ''.join(out) if dynamic else None
 
 
 RESOLVED_CATEGORIES = {'a_case', 'b_apkbuild_upstream', 'c_instance', 'd_dynamic_provide'}

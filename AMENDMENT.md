@@ -126,3 +126,8 @@ check, exact unittest count with none skipped. Headline
 unchanged: F 83/704, genuine-F 73/704, strict 71/704; regenerated
 units.json/taxonomy.json byte-identical to r5, summary.json
 changed only in controls and case_matches_a_scanned.
+
+
+## r6 correction (Gemini link review)
+
+Channel (d) dynamic-provide templates now match via the context-stack scanner (nested $(...)/${...}/backticks consumed whole; old [^)]*/[^}]* regex truncated them). load() strips a generic tarball top-level directory instead of hardcoding aports-master/. Headline unchanged: F 83/704, genuine-F 73/704, strict 71/704. Controls 36/36, tests 42/42, verify 112/112.
