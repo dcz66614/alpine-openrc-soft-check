@@ -193,7 +193,7 @@ class TaxonomyTest(unittest.TestCase):
     def test_dynamic_provide_extraction(self):
         txt = 'depend() {\n provide net.$iface dns\n provide "svc-${name}"\n}'
         self.assertEqual(soft_lib.dynamic_provide_templates(txt),
-                         ['net.$iface', 'svc-${name}'])
+                         ['net.$iface', '"svc-${name}"'])
         self.assertEqual(
             soft_lib.taxonomy_category('net.eth0', set(), set(),
                                        soft_lib.dynamic_provide_templates(txt)),
@@ -389,6 +389,39 @@ class ChannelDTest(unittest.TestCase):
                      '# etc/init.d/svc-x was removed\npkgname=b\n'}
         self.assertNotIn('svc-x',
                          soft_lib.derive_resolved_b(units, set(), apkbuilds))
+    def test_d_quoted_literal_extraction_not_dynamic(self):
+        # r10 D2: outer-quote stripping turned literal quoted
+        # provide tokens into dynamic templates.
+        txt = ("depend() {\n provide 'svc-$name' \"svc-*\" "
+               "'svc-$(echo x)' svc-${y}\n}")
+        self.assertEqual(soft_lib.dynamic_provide_templates(txt),
+                         ['svc-${y}'])
+    def test_d_question_glob_template(self):
+        self.assertEqual(self.cat('svc-?', 'svc-x'), 'd_dynamic_provide')
+        self.assertEqual(self.cat('svc-?', 'svc-xy'), 'plain')
+        self.assertIsNone(soft_lib._template_pattern('"svc-?"'))
+    def test_d_bracket_glob_template(self):
+        self.assertEqual(self.cat('svc-[ab]', 'svc-a'), 'd_dynamic_provide')
+        self.assertEqual(self.cat('svc-[!a]', 'svc-b'), 'd_dynamic_provide')
+        self.assertEqual(self.cat('svc-[ab]', 'svc-c'), 'plain')
+    def test_d_brace_expansion_template(self):
+        self.assertEqual(self.cat('svc-{a,b}', 'svc-b'), 'd_dynamic_provide')
+        self.assertEqual(self.cat('svc-{a,b}', 'svc-c'), 'plain')
+    def test_derive_resolved_b_ignores_rm_and_mention(self):
+        # r10 D6: removal/mention is not install evidence;
+        # $pkgnamefoo is a different variable than $pkgname.
+        units = {'main/a/a.initd':
+                 'depend() {\n use svc-x svc-y bfoo b-x\n}'}
+        apkbuilds = {'main/b/APKBUILD':
+                     'rm "$pkgdir"/etc/init.d/svc-x\n'
+                     'echo etc/init.d/svc-y\n'
+                     'install -Dm755 x "$pkgdir"/etc/init.d/$pkgnamefoo\n'
+                     'install -Dm755 x "$pkgdir"/etc/init.d/${pkgname}-x\n'}
+        resolved = soft_lib.derive_resolved_b(units, set(), apkbuilds)
+        self.assertNotIn('svc-x', resolved)
+        self.assertNotIn('svc-y', resolved)
+        self.assertNotIn('bfoo', resolved)
+        self.assertIn('b-x', resolved)
     def test_load_generic_tarball_prefix(self):
         with tempfile.TemporaryDirectory() as td:
             aports=os.path.join(td,'a.tar.gz'); openrc=os.path.join(td,'o.tar.gz')

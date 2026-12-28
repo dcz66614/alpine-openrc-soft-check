@@ -84,20 +84,43 @@ def derive_resolved_b(units, present, apkbuilds):
     uncommented = {p: '\n'.join(_strip_comment(ln)
                                  for ln in txt.splitlines())
                    for p, txt in apkbuilds.items()}
+    # r10 (D6): only a file-placement command (install/cp/ln/mv at
+    # command position) is install-target evidence. A mere mention
+    # (echo/test/assignment) or a removal (rm/unlink) of
+    # etc/init.d/<tok> must not resolve a dead token. Backslash
+    # continuations are joined so a split install command counts.
+    def placement_lines(txt):
+        joined = txt.replace('\\\n', ' ')
+        out = []
+        for ln in joined.splitlines():
+            for seg in re.split(r';|&&|\|\|', ln):
+                if re.match(r'\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*'
+                            r'(?:install|cp|ln|mv)\b', seg):
+                    out.append(seg)
+        return out
+    placed = {p: placement_lines(txt) for p, txt in uncommented.items()}
     for tok in sorted(dead):
-        hits = sorted(p for p, txt in uncommented.items()
-                      if re.search(r'etc/init\.d/' + re.escape(tok)
-                                   + r'(?![A-Za-z0-9._+-])', txt))
+        hits = sorted(p for p, segs in placed.items()
+                      if any(re.search(r'etc/init\.d/' + re.escape(tok)
+                                       + r'(?![A-Za-z0-9._+\-/])', seg)
+                             for seg in segs))
         if hits and tok not in resolved:
             resolved[tok] = 'APKBUILD install target: ' + ', '.join(hits)
-    for path, txt in uncommented.items():
+    for path, segs in placed.items():
         pkg = path.split('/')[1]
-        for m in re.finditer(
-                r'etc/init\.d/[\"\']?(?:\$\{pkgname\}|\$pkgname)'
-                r'([A-Za-z0-9._+-]*)[\"\']?', txt):
-            cand = pkg + m.group(1)
-            if cand in dead and cand not in resolved:
-                resolved[cand] = f'$pkgname expansion install target: {path}'
+        for seg in segs:
+            # ${pkgname}<suffix> expands; bare $pkgname<suffix> only
+            # when suffix does not start [A-Za-z0-9_] -- $pkgnamefoo
+            # is a different variable, not $pkgname + 'foo' (r10).
+            for m in re.finditer(
+                    r'etc/init\.d/[\"\']?(?:\$\{pkgname\}'
+                    r'([A-Za-z0-9._+-]*)|\$pkgname'
+                    r'((?:[-.+][A-Za-z0-9._+-]*)?))[\"\']?(?![A-Za-z0-9._+\-/])',
+                    seg):
+                cand = pkg + (m.group(1) if m.group(1) is not None
+                              else m.group(2))
+                if cand in dead and cand not in resolved:
+                    resolved[cand] = f'$pkgname expansion install target: {path}'
     return resolved
 # Channel (c) is purely the frozen dotted-prefix rule (no token list);
 # rpc.rquotad's semantic caveat is in TAXONOMY_AUDIT.md. Channel (e)
@@ -325,8 +348,12 @@ def dynamic_provide_templates(txt):
         if not m:
             continue
         for tok in _split_tokens(m.group(1) or ''):
-            tok = _clean_token(tok)
-            if not TOK.match(tok):
+            # r10 (D2): keep the raw quoting. _clean_token() here
+            # stripped outer quotes, turning the literal
+            # single-quoted 'svc-$name' / double-quoted "svc-*"
+            # into dynamic templates. A token is a template only
+            # if _template_pattern finds a genuinely dynamic span.
+            if _template_pattern(tok) is not None:
                 templates.append(tok)
     return templates
 
@@ -492,6 +519,56 @@ def _template_pattern(tpl):
             out.append('.+'); dynamic = True; i += 2; continue
         if quote is None and ch == '*':
             out.append('.+'); dynamic = True; i += 1; continue
+        if quote is None and ch == '?':
+            # Unquoted ? is a single-character glob (r10 D2).
+            out.append('.'); dynamic = True; i += 1; continue
+        if quote is None and ch == '[':
+            # Unquoted bracket glob: [abc], [!abc], []abc].
+            j = i + 1
+            if j < len(tpl) and tpl[j] in '!^':
+                j += 1
+            if j < len(tpl) and tpl[j] == ']':
+                j += 1
+            while j < len(tpl) and tpl[j] != ']':
+                j += 1
+            if j < len(tpl) and j > i + 1:
+                inner = tpl[i + 1:j]
+                neg = inner.startswith(('!', '^'))
+                if neg:
+                    inner = inner[1:]
+                inner = inner.replace('\\', '\\\\')
+                out.append('[' + ('^' if neg else '') + inner + ']')
+                dynamic = True; i = j + 1; continue
+            out.append(re.escape(ch)); i += 1; continue
+        if quote is None and ch == '{':
+            # Unquoted brace expansion {a,b}: alternation, not .+.
+            depth = 0; j = i; parts = []; cur = ''
+            while j < len(tpl):
+                c = tpl[j]
+                if c == '{':
+                    depth += 1
+                    if depth > 1:
+                        cur += c
+                elif c == '}':
+                    depth -= 1
+                    if depth == 0:
+                        break
+                    cur += c
+                elif c == ',' and depth == 1:
+                    parts.append(cur); cur = ''
+                else:
+                    cur += c
+                j += 1
+            if j < len(tpl) and parts:
+                parts.append(cur)
+                alts = []
+                for part in parts:
+                    pat = _template_pattern(part)
+                    alts.append(pat if pat is not None
+                                else re.escape(part))
+                out.append('(?:' + '|'.join(alts) + ')')
+                dynamic = True; i = j + 1; continue
+            out.append(re.escape(ch)); i += 1; continue
         out.append(re.escape(ch)); i += 1
     return ''.join(out) if dynamic else None
 

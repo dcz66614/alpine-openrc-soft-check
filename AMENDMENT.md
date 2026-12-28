@@ -175,3 +175,21 @@ counts updated. Headline unchanged on the frozen snapshot
 (no dynamic provide templates, no comment-only install hits):
 F 83/704, genuine-F 73/704, strict 71/704. Controls 36/36,
 tests 48/48, verify 118/118.
+
+## r10 correction (2026-12-28, Gemini REVISE D2/D6/paper/RESULTS/verify)
+
+Channel-(d) extraction keeps raw quoting: single-quoted
+'svc-$name' and double-quoted "svc-*" are literal, not dynamic
+templates (outer-quote stripping previously made them wildcards).
+Unquoted ? / [..] bracket globs and {a,b} brace expansion are
+modelled (single char / character class / alternation, not .+).
+derive_resolved_b counts only file-placement commands
+(install/cp/ln/mv at command position, continuations joined):
+rm/echo/assignment mentions of etc/init.d/<tok> no longer
+resolve, and $pkgnamefoo is a different variable than
+$pkgname (only ${pkgname}<suffix> or $pkgname[-.+...] expand).
+Paper/RESULTS/BRIEF counts updated. Headline unchanged on the
+frozen snapshot (no dynamic provide templates; the four
+install hits are install-command lines): F 83/704,
+genuine-F 73/704, strict 71/704. Controls 36/36,
+tests 53/53, verify 119/119.

@@ -122,4 +122,4 @@ snapshot, not observed boot impact.
 taxonomy.json; `python3 scripts/verify.py` checks them;
 `python3 src/alpine_openrc_soft_check.py raw/aports-master.tar.gz
 raw/openrc-0.64.3.tar.gz` prints F 83/704, genuine-F 73/704,
-genuine-strict-F 71/704 plus flagged units, exit 1 (genuine-F>0). Parser controls 36/36, tests 48/48, verify 118/118.
+genuine-strict-F 71/704 plus flagged units, exit 1 (genuine-F>0). Parser controls 36/36, tests 53/53, verify 119/119.
