@@ -79,9 +79,10 @@ def main():
     dyn_templates = sorted({tpl for txt in units.values()
                             for tpl in soft_lib.dynamic_provide_templates(txt)}
                            | set(universe['upstream_dynamic_provide_templates']))
-    # Recorded (b) evidence applies only if the evidencing package
-    # is in this snapshot (all ten are, on the frozen snapshot).
-    resolved_b = soft_lib.resolved_b_for(apkbuilds)
+    # Full channel (b): recorded evidence applicable to this
+    # snapshot plus re-derived APKBUILD install hits -- the same
+    # derive_resolved_b the CLI calls (r7 P1 parity fix).
+    resolved_b = soft_lib.derive_resolved_b(units, present, apkbuilds)
     recs = [soft_lib.unit_record(p, units[p], present, packages, dyn_templates,
                                  resolved_b)
             for p in eligible]

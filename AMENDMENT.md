@@ -131,3 +131,15 @@ changed only in controls and case_matches_a_scanned.
 ## r6 correction (Gemini link review)
 
 Channel (d) dynamic-provide templates now match via the context-stack scanner (nested $(...)/${...}/backticks consumed whole; old [^)]*/[^}]* regex truncated them). load() strips a generic tarball top-level directory instead of hardcoding aports-master/. Headline unchanged: F 83/704, genuine-F 73/704, strict 71/704. Controls 36/36, tests 42/42, verify 112/112.
+
+## r7 correction (Gemini r7 REVISE, P1 regression)
+
+run_main passed only soft_lib.resolved_b_for(apkbuilds) (recorded
+(b) evidence) while the CLI additionally re-derived APKBUILD
+install-target hits, so census and CLI could diverge on a
+snapshot whose install hits are not already recorded. Both now
+call the shared soft_lib.derive_resolved_b(units, present,
+apkbuilds). verify.py now recomputes parser controls via
+run_main.controls() instead of only trusting summary.json.
+Headline unchanged: F 83/704, genuine-F 73/704, strict 71/704.
+Controls 36/36, tests 43/43, verify 113/113.

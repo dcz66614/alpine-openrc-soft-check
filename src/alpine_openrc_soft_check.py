@@ -24,29 +24,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import soft_lib
 
 
-def derive_resolved_b(units, present, apkbuilds):
-    dead = set()
-    for txt in units.values():
-        decls, _ = soft_lib.parse_decls(txt, soft_lib.SOFT + ('need',))
-        dead.update(t for kw in decls for t in decls[kw] if t not in present)
-    resolved = soft_lib.resolved_b_for(apkbuilds)
-    for tok in sorted(dead):
-        hits = sorted(p for p, txt in apkbuilds.items()
-                      if re.search(r'etc/init\.d/' + re.escape(tok)
-                                   + r'(?![A-Za-z0-9._+-])', txt))
-        if hits:
-            resolved[tok] = 'APKBUILD install target: ' + ', '.join(hits)
-    for path, txt in apkbuilds.items():
-        pkg = path.split('/')[1]
-        for m in re.finditer(
-                r'etc/init\.d/["\']?(?:\$\{pkgname\}|\$pkgname)'
-                r'([A-Za-z0-9._+-]*)["\']?', txt):
-            cand = pkg + m.group(1)
-            if cand in dead and cand not in resolved:
-                resolved[cand] = f'$pkgname expansion install target: {path}'
-    return resolved
-
-
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('aports')
@@ -59,7 +36,7 @@ def main(argv=None):
     dyn = sorted({tpl for txt in units.values()
                   for tpl in soft_lib.dynamic_provide_templates(txt)}
                  | set(universe['upstream_dynamic_provide_templates']))
-    resolved_b = derive_resolved_b(units, present, apkbuilds)
+    resolved_b = soft_lib.derive_resolved_b(units, present, apkbuilds)
     recs = [soft_lib.unit_record(p, units[p], present, packages, dyn,
                                  resolved_b) for p in eligible]
     stats = soft_lib.slice_stats(recs)

@@ -24,8 +24,8 @@ substitutions consumed whole (paren depth per frame);
 need-only; recorded (b) evidence applied only when its
 evidencing APKBUILD is in the snapshot (nothing preset;
 all ten present here); verify genuine excludes (a)/(b)/(c)/(d),
-no-d and none-skipped checks. Controls 36/36, tests 42/42,
-verify 112/112 (rerunnable from this repo: raw/ tarballs included).
+no-d and none-skipped checks. Controls 36/36, tests 43/43,
+verify 113/113 (rerunnable from this repo: raw/ tarballs included).
 Regenerated units.json/taxonomy.json byte-identical to r5.
 Attached 10 (units/taxonomy/results prioritised after r5):
 BRIEF.md RESULTS.md AMENDMENT.md units.json taxonomy.json

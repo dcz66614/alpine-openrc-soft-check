@@ -60,6 +60,39 @@ def resolved_b_for(apkbuilds):
     """
     return {tok: ev for tok, ev in RESOLVED_B.items()
             if RESOLVED_B_EVIDENCE_PKG[tok] in apkbuilds}
+
+
+def derive_resolved_b(units, present, apkbuilds):
+    """Full channel-(b) resolution for a snapshot (r7 P1 fix).
+
+    Recorded evidence applicable to this snapshot
+    (resolved_b_for) PLUS install-target hits re-derived from the
+    snapshot APKBUILDs, incl. $pkgname/${pkgname} expansion.
+    run_main and the CLI must both call this -- previously
+    run_main passed only resolved_b_for(apkbuilds) while the CLI
+    re-derived install hits, so the census and CLI could diverge
+    on any snapshot whose install hits are not already recorded.
+    """
+    dead = set()
+    for txt in units.values():
+        decls, _ = parse_decls(txt, SOFT + ('need',))
+        dead.update(t for kw in decls for t in decls[kw] if t not in present)
+    resolved = resolved_b_for(apkbuilds)
+    for tok in sorted(dead):
+        hits = sorted(p for p, txt in apkbuilds.items()
+                      if re.search(r'etc/init\.d/' + re.escape(tok)
+                                   + r'(?![A-Za-z0-9._+-])', txt))
+        if hits and tok not in resolved:
+            resolved[tok] = 'APKBUILD install target: ' + ', '.join(hits)
+    for path, txt in apkbuilds.items():
+        pkg = path.split('/')[1]
+        for m in re.finditer(
+                r'etc/init\.d/[\"\']?(?:\$\{pkgname\}|\$pkgname)'
+                r'([A-Za-z0-9._+-]*)[\"\']?', txt):
+            cand = pkg + m.group(1)
+            if cand in dead and cand not in resolved:
+                resolved[cand] = f'$pkgname expansion install target: {path}'
+    return resolved
 # Channel (c) is purely the frozen dotted-prefix rule (no token list);
 # rpc.rquotad's semantic caveat is in TAXONOMY_AUDIT.md. Channel (e)
 # is purely aports package-directory membership (no token list).

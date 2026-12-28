@@ -230,6 +230,17 @@ class TaxonomyTest(unittest.TestCase):
                                        resolved_b=only_udev),
             'b_apkbuild_upstream')
 
+    def test_derive_resolved_b_install_hit_parity(self):
+        # r7 P1: run_main/CLI share derive_resolved_b; an install
+        # hit not in the recorded list must resolve, and recorded
+        # evidence still requires its evidencing package.
+        units = {'main/a/a.initd': 'depend() {\n use svc-x udev\n}'}
+        apkbuilds = {'main/b/APKBUILD':
+                     'install -Dm755 x.initd "$pkgdir"/etc/init.d/svc-x\n'}
+        resolved = soft_lib.derive_resolved_b(units, set(), apkbuilds)
+        self.assertIn('svc-x', resolved)
+        self.assertNotIn('udev', resolved)
+
     def test_e_package(self):
         self.assertEqual(
             soft_lib.taxonomy_category('chrony', self.PRESENT, self.PKGS),

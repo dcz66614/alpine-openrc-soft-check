@@ -154,6 +154,11 @@ def main():
     ck('need genuine dead 1', need['units_with_genuine_dead_need'] == 1
        and need['genuine_dead_need_tokens'] == ['redis-openvas'])
     ck('controls 36/36', summary['controls'] == '36/36')
+    sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+    import run_main as _rm
+    ck('controls recomputed 36/36 (r7)',
+       _rm.controls() == (36, 36)
+       and summary['controls'] == '%d/%d' % _rm.controls())
     full = summary['need_context_full_frame']
     ck('need full-frame 2/714 static-only', full['declarants'] == 714 and full['units_with_genuine_dead_need'] == 2 and full['genuine_dead_need_tokens'] == ['redis-openvas', 'udev-settle'])
     ck('need dynamic excluded 5, sensitivity 2/719',
@@ -186,8 +191,8 @@ def main():
          os.path.join(ROOT, 'tests'), '-v'],
         capture_output=True, text=True)
     ck('unittest exit 0', proc.returncode == 0)
-    ck('unittest count == 42', 'Ran ' in proc.stderr
-       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 42)
+    ck('unittest count == 43', 'Ran ' in proc.stderr
+       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 43)
     ck('unittest none skipped (snapshot present)',
        'skipped=' not in proc.stderr and 'OK' in proc.stderr)
 
