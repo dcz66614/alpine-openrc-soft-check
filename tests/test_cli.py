@@ -422,6 +422,82 @@ class ChannelDTest(unittest.TestCase):
         self.assertNotIn('svc-y', resolved)
         self.assertNotIn('bfoo', resolved)
         self.assertIn('b-x', resolved)
+    def test_d_exact_dead_grammar(self):
+        # r11 D2 exact / dead限定: dynamic spans match only the
+        # frozen dead-token grammar, never '/' etc., and (d)
+        # never resolves a non-grammar token.
+        self.assertEqual(self.cat('svc-*', 'svc-a/b'), 'plain')
+        self.assertEqual(self.cat('*', 'a/b'), 'plain')
+        self.assertEqual(self.cat('svc-?', 'svc-/'), 'plain')
+        self.assertEqual(self.cat('svc-$name', 'svc-x.y+z'),
+                         'd_dynamic_provide')
+        self.assertEqual(self.cat('svc-${n}', 'svc-'), 'plain')
+    def test_d_bracket_posix_and_invalid_range(self):
+        # r11 D2: POSIX classes modelled; [z-a] must not crash.
+        self.assertEqual(self.cat('svc-[[:alpha:]]', 'svc-a'),
+                         'd_dynamic_provide')
+        self.assertEqual(self.cat('svc-[[:digit:]]', 'svc-a'), 'plain')
+        self.assertEqual(self.cat('svc-[z-a]', 'svc-a'), 'plain')
+        self.assertEqual(self.cat('svc-[!a]', 'svc-/'), 'plain')
+        self.assertEqual(self.cat('svc-[]a]', 'svc-]'), 'plain')
+    def test_derive_ip6tables_negative_exact_dest(self):
+        # r11 ip6tables负例: exact destination basename only.
+        units = {'main/a/a.initd': 'depend() {\n use ip6tables\n}'}
+        for apk in ('install -Dm755 x "$pkgdir"/etc/init.d/ip6tables-save\n',
+                    'install -Dm755 x "$pkgdir"/etc/init.d/ip6tables.initd\n',
+                    'install -Dm755 "$srcdir"/etc/init.d/ip6tables "$pkgdir"/usr/bin/foo\n',
+                    'rm "$pkgdir"/etc/init.d/ip6tables\n'):
+            self.assertNotIn('ip6tables', soft_lib.derive_resolved_b(
+                units, set(), {'main/b/APKBUILD': apk}), apk)
+        exact = ('install -D -m755 "$srcdir"/iptables.initd '
+                 '"$pkgdir"/etc/init.d/ip6tables\n')
+        self.assertIn('ip6tables', soft_lib.derive_resolved_b(
+            units, set(), {'main/b/APKBUILD': exact}))
+    def test_derive_destination_only_and_directory(self):
+        # r11 D6 boundaries 1-2: source/mv-away/ln-target do not
+        # resolve; directory dest needs exact source basename.
+        units = {'main/a/a.initd': 'depend() {\n use svc-x\n}'}
+        def der(apk):
+            return soft_lib.derive_resolved_b(
+                units, set(), {'main/b/APKBUILD': apk})
+        self.assertNotIn('svc-x', der(
+            'cp "$srcdir"/etc/init.d/svc-x "$pkgdir"/usr/share/doc/\n'))
+        self.assertNotIn('svc-x', der(
+            'mv "$pkgdir"/etc/init.d/svc-x "$pkgdir"/etc/init.d/svc-y\n'))
+        self.assertNotIn('svc-x', der(
+            'ln -s /etc/init.d/svc-x "$pkgdir"/etc/runlevels/default/foo\n'))
+        self.assertIn('svc-x', der(
+            'mv x "$pkgdir"/etc/init.d/svc-x\n'))
+        self.assertIn('svc-x', der(
+            'install -Dm755 svc-x "$pkgdir"/etc/init.d/\n'))
+        self.assertNotIn('svc-x', der(
+            'install -Dm755 svc-x.initd "$pkgdir"/etc/init.d/\n'))
+        self.assertIn('svc-x', der(
+            'install -Dm755 -t "$pkgdir"/etc/init.d svc-x\n'))
+        self.assertIn('svc-x', der(
+            'install -Dt "$pkgdir"/etc/init.d svc-x\n'))
+        self.assertNotIn('svc-x', der(
+            'install -dm755 "$pkgdir"/etc/init.d/svc-x\n'))
+    def test_derive_command_position_and_heredoc(self):
+        # r11 D6 boundaries 3-4: then/subshell/pipe/command count,
+        # heredoc body does not; $pkgname only in destination.
+        units = {'main/a/a.initd': 'depend() {\n use svc-x b-x\n}'}
+        def der(apk):
+            return soft_lib.derive_resolved_b(
+                units, set(), {'main/b/APKBUILD': apk})
+        for apk in ('if true; then install -Dm755 x "$pkgdir"/etc/init.d/svc-x; fi\n',
+                    '(install -Dm755 x "$pkgdir"/etc/init.d/svc-x)\n',
+                    'echo hi | install -Dm755 x "$pkgdir"/etc/init.d/svc-x\n',
+                    'command install -Dm755 x "$pkgdir"/etc/init.d/svc-x\n',
+                    'env -i FOO=1 install -Dm755 x "$pkgdir"/etc/init.d/svc-x\n',
+                    'sudo -E install -Dm755 x "$pkgdir"/etc/init.d/svc-x\n'):
+            self.assertIn('svc-x', der(apk), apk)
+        self.assertNotIn('svc-x', der(
+            'cat > foo <<EOF\ninstall x etc/init.d/svc-x\nEOF\n'))
+        self.assertIn('b-x', der(
+            'install -Dm755 x "$pkgdir"/etc/init.d/${pkgname}-x\n'))
+        self.assertNotIn('b-x', der(
+            'install -Dm755 "$srcdir"/etc/init.d/${pkgname}-x "$pkgdir"/usr/bin/foo\n'))
     def test_load_generic_tarball_prefix(self):
         with tempfile.TemporaryDirectory() as td:
             aports=os.path.join(td,'a.tar.gz'); openrc=os.path.join(td,'o.tar.gz')

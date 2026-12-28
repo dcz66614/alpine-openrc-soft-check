@@ -113,7 +113,24 @@ followed). The present set counts every OpenRC upstream
 init.d/*.in basename (63) without filtering to the subset
 Alpine's openrc package actually installs on Linux; that can
 only overstate presence and understate dead names (conservative
-for genuine-F), and is disclosed rather than modelled. Estimand is name resolvability in the frozen
+for genuine-F), and is disclosed rather than modelled. Channel (d) template matching is exact and
+limited to the frozen dead-token grammar: a dynamic span matches
+only [A-Za-z0-9._+-]+ (never '/'), POSIX bracket classes are
+modelled, an invalid range such as [z-a] resolves nothing and
+cannot crash the classifier, and (d) resolves dead tokens only
+(no templates exist in this snapshot). Channel (b) install-target
+re-derivation is destination-exact (four boundaries): the
+etc/init.d/<token> path must be the destination operand, not a
+source (install/cp from it, an ln -s target, or mv away from it
+do not resolve); the destination basename must be exactly the
+token (etc/init.d/ip6tables-save and .../ip6tables.initd do not
+resolve ip6tables -- negative example; a directory destination
+etc/init.d/ resolves only a source whose basename is exactly the
+token); placement commands count at command position after
+then/do/else, in a subshell, after a pipe, or behind
+command/sudo/doas/env prefixes, while heredoc bodies, comments
+and mere mentions do not; and $pkgname expansion applies in the
+destination only with the exact-suffix rule. Estimand is name resolvability in the frozen
 snapshot, not observed boot impact.
 
 ## Reproduce
@@ -122,4 +139,4 @@ snapshot, not observed boot impact.
 taxonomy.json; `python3 scripts/verify.py` checks them;
 `python3 src/alpine_openrc_soft_check.py raw/aports-master.tar.gz
 raw/openrc-0.64.3.tar.gz` prints F 83/704, genuine-F 73/704,
-genuine-strict-F 71/704 plus flagged units, exit 1 (genuine-F>0). Parser controls 36/36, tests 53/53, verify 119/119.
+genuine-strict-F 71/704 plus flagged units, exit 1 (genuine-F>0). Parser controls 36/36, tests 58/58, verify 120/120.

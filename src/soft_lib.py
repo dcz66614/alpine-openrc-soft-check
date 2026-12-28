@@ -62,6 +62,103 @@ def resolved_b_for(apkbuilds):
             if RESOLVED_B_EVIDENCE_PKG[tok] in apkbuilds}
 
 
+def _strip_heredocs(txt):
+    """Remove heredoc bodies: text fed to a command is not itself
+    a command, so an install line inside a heredoc is no evidence
+    (r11 D6 boundary 3)."""
+    out, delim = [], None
+    for ln in txt.splitlines():
+        if delim is not None:
+            if ln.strip() == delim:
+                delim = None
+            continue
+        out.append(ln)
+        m = re.search(r'<<-?\s*["\']?([A-Za-z_][A-Za-z0-9_]*)["\']?', ln)
+        if m and '<<<' not in ln:
+            delim = m.group(1)
+    return '\n'.join(out)
+
+
+def _placement_destinations(txt):
+    """Destination operands of file-placement commands (r11 D6).
+
+    Four boundaries, all exact:
+    1. Destination only: etc/init.d/<tok> as a SOURCE operand
+       (install/cp from it, ln -s target, mv away from it) does
+       not resolve <tok>; only the destination operand counts
+       (last operand, or the -t/--target-directory argument).
+    2. Exact basename: destination etc/init.d/ip6tables-save or
+       .../ip6tables.initd does not resolve ip6tables (negative
+       example); a directory destination .../etc/init.d/ resolves
+       only a source whose basename is exactly the token.
+    3. Command position: install/cp/ln/mv after then/do/else, in
+       a subshell, after a pipe, or behind command/sudo/doas/env
+       or VAR=val prefixes counts; heredoc bodies, comments and
+       mere mentions (echo/rm/assignment) do not.
+    4. $pkgname expansion applies in the destination only, with
+       the r10 exact-suffix rule ($pkgnamefoo is another variable).
+    Returns list of (destination, [source basenames]).
+    """
+    joined = _strip_heredocs(txt).replace('\\\n', ' ')
+    out = []
+    for ln in joined.splitlines():
+        ln = _strip_comment(ln)
+        for seg in re.split(r';|&&|\|\||(?<!\|)\|(?!\|)', ln):
+            seg = seg.strip().lstrip('(').strip()
+            # Strip command-position prefixes repeatedly.
+            while True:
+                m = re.match(r'(?:then|do|else|!|command|sudo|doas|env'
+                             r'|[A-Za-z_][A-Za-z0-9_]*=\S+)\s+', seg)
+                if not m:
+                    # Wrapper flags: env -i, sudo -E/-u root,
+                    # command -p -- (Neon xhigh r11 check).
+                    m = re.match(r'(?:-[A-Za-z]+\s+|--\s+)', seg) \
+                        if seg.startswith('-') else None
+                if not m:
+                    break
+                seg = seg[m.end():].lstrip('(').strip()
+            m = re.match(r'(install|cp|ln|mv)\b\s*(.*)$', seg, re.S)
+            if not m:
+                continue
+            toks = _split_tokens(m.group(2))
+            if m.group(1) == 'install' and any(
+                    tok == '--directory' or
+                    (tok.startswith('-') and not tok.startswith('--')
+                     and 'd' in tok[1:]) for tok in toks):
+                continue  # install -d creates dirs, not a file
+            operands, target_dir, i = [], None, 0
+            while i < len(toks):
+                tok = toks[i]
+                if tok == '--':
+                    operands.extend(toks[i + 1:]); break
+                if (tok in ('-t', '--target-directory') or
+                        re.fullmatch(r'-[A-Za-z]*t', tok)) and i + 1 < len(toks):
+                    target_dir = toks[i + 1]; i += 2; continue
+                if tok.startswith('--target-directory='):
+                    target_dir = tok.split('=', 1)[1]; i += 1; continue
+                if tok.startswith('-') and tok != '-':
+                    # Options with a separate argument in common
+                    # APKBUILD usage: -m 755, -o owner, -g group.
+                    if re.fullmatch(r'-[a-zA-Z]*[mog]', tok) and i + 1 < len(toks):
+                        i += 2
+                    else:
+                        i += 1
+                    continue
+                operands.append(tok); i += 1
+            if target_dir is not None:
+                dest = target_dir if target_dir.endswith(('/', '/"', "/'")) \
+                    else target_dir + '/'
+                sources = operands
+            elif len(operands) >= 2:
+                dest, sources = operands[-1], operands[:-1]
+            else:
+                continue
+            bases = [os.path.basename(s.strip('"\'').rstrip('/'))
+                     for s in sources]
+            out.append((dest, bases))
+    return out
+
+
 def derive_resolved_b(units, present, apkbuilds):
     """Full channel-(b) resolution for a snapshot (r7 P1 fix).
 
@@ -72,43 +169,31 @@ def derive_resolved_b(units, present, apkbuilds):
     run_main passed only resolved_b_for(apkbuilds) while the CLI
     re-derived install hits, so the census and CLI could diverge
     on any snapshot whose install hits are not already recorded.
+    r11 (D6): re-derivation is destination-exact; see
+    _placement_destinations for the four boundaries.
     """
     dead = set()
     for txt in units.values():
         decls, _ = parse_decls(txt, SOFT + ('need',))
         dead.update(t for kw in decls for t in decls[kw] if t not in present)
     resolved = resolved_b_for(apkbuilds)
-    # Comment text is not an install target (r9): strip shell
-    # comments before searching, so a commented-out
-    # etc/init.d/<tok> line cannot resolve a dead token.
-    uncommented = {p: '\n'.join(_strip_comment(ln)
-                                 for ln in txt.splitlines())
-                   for p, txt in apkbuilds.items()}
-    # r10 (D6): only a file-placement command (install/cp/ln/mv at
-    # command position) is install-target evidence. A mere mention
-    # (echo/test/assignment) or a removal (rm/unlink) of
-    # etc/init.d/<tok> must not resolve a dead token. Backslash
-    # continuations are joined so a split install command counts.
-    def placement_lines(txt):
-        joined = txt.replace('\\\n', ' ')
-        out = []
-        for ln in joined.splitlines():
-            for seg in re.split(r';|&&|\|\|', ln):
-                if re.match(r'\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*'
-                            r'(?:install|cp|ln|mv)\b', seg):
-                    out.append(seg)
-        return out
-    placed = {p: placement_lines(txt) for p, txt in uncommented.items()}
+    placed = {p: _placement_destinations(txt)
+              for p, txt in apkbuilds.items()}
     for tok in sorted(dead):
-        hits = sorted(p for p, segs in placed.items()
-                      if any(re.search(r'etc/init\.d/' + re.escape(tok)
-                                       + r'(?![A-Za-z0-9._+\-/])', seg)
-                             for seg in segs))
+        hits = []
+        for path, dests in placed.items():
+            for dest, bases in dests:
+                exact = re.search(r'etc/init\.d/' + re.escape(tok)
+                                  + r'["\']?(?![A-Za-z0-9._+\-/])', dest)
+                dir_dest = (re.search(r'etc/init\.d/["\']?$', dest)
+                            and tok in bases)
+                if exact or dir_dest:
+                    hits.append(path); break
         if hits and tok not in resolved:
-            resolved[tok] = 'APKBUILD install target: ' + ', '.join(hits)
-    for path, segs in placed.items():
+            resolved[tok] = 'APKBUILD install target: ' + ', '.join(sorted(hits))
+    for path, dests in placed.items():
         pkg = path.split('/')[1]
-        for seg in segs:
+        for dest, bases in dests:
             # ${pkgname}<suffix> expands; bare $pkgname<suffix> only
             # when suffix does not start [A-Za-z0-9_] -- $pkgnamefoo
             # is a different variable, not $pkgname + 'foo' (r10).
@@ -116,12 +201,26 @@ def derive_resolved_b(units, present, apkbuilds):
                     r'etc/init\.d/[\"\']?(?:\$\{pkgname\}'
                     r'([A-Za-z0-9._+-]*)|\$pkgname'
                     r'((?:[-.+][A-Za-z0-9._+-]*)?))[\"\']?(?![A-Za-z0-9._+\-/])',
-                    seg):
+                    dest):
                 cand = pkg + (m.group(1) if m.group(1) is not None
                               else m.group(2))
                 if cand in dead and cand not in resolved:
                     resolved[cand] = f'$pkgname expansion install target: {path}'
+            if re.search(r'etc/init\.d/["\']?$', dest):
+                for base in bases:
+                    cand = None
+                    mm = re.fullmatch(r'["\']?\$\{pkgname\}([A-Za-z0-9._+-]*)["\']?', base)
+                    if mm:
+                        cand = pkg + mm.group(1)
+                    else:
+                        mm = re.fullmatch(r'["\']?\$pkgname((?:[-.+][A-Za-z0-9._+-]*)?)["\']?', base)
+                        if mm:
+                            cand = pkg + mm.group(1)
+                    if cand in dead and cand not in resolved:
+                        resolved[cand] = f'$pkgname expansion install target: {path}'
     return resolved
+
+
 # Channel (c) is purely the frozen dotted-prefix rule (no token list);
 # rpc.rquotad's semantic caveat is in TAXONOMY_AUDIT.md. Channel (e)
 # is purely aports package-directory membership (no token list).
@@ -455,10 +554,13 @@ def taxonomy_category(token, present, packages, dynamic_templates=(), resolved_b
         return 'b_apkbuild_upstream'
     if '.' in token and token.split('.')[0] in present:
         return 'c_instance'
-    for tpl in dynamic_templates:
-        pat = _template_pattern(tpl)
-        if pat is not None and re.fullmatch(pat, token):
-            return 'd_dynamic_provide'
+    if TOK.match(token):
+        # (d) resolves dead tokens only, exact full-token match
+        # within the frozen token grammar (r11 D2 dead限定).
+        for tpl in dynamic_templates:
+            pat = _template_pattern(tpl)
+            if pat is not None and re.fullmatch(pat, token):
+                return 'd_dynamic_provide'
     if token in GENERIC_F:
         return 'f_generic'
     if token in packages:
@@ -508,22 +610,38 @@ def _template_pattern(tpl):
             quote = None; i += 1; continue
         if tpl[i:i + 2] in ('$(', '${') or ch == '`':
             i = consume_span(i)
-            out.append('.+'); dynamic = True; continue
+            out.append('[A-Za-z0-9._+-]+'); dynamic = True; continue
         if ch == '$' and i + 1 < len(tpl) and (
                 tpl[i + 1].isalpha() or tpl[i + 1] == '_'):
             j = i + 1
             while j < len(tpl) and (tpl[j].isalnum() or tpl[j] == '_'):
                 j += 1
-            out.append('.+'); dynamic = True; i = j; continue
+            out.append('[A-Za-z0-9._+-]+'); dynamic = True; i = j; continue
         if ch == '$' and i + 1 < len(tpl) and tpl[i + 1] in '0123456789@*#?$!-':
-            out.append('.+'); dynamic = True; i += 2; continue
+            out.append('[A-Za-z0-9._+-]+'); dynamic = True; i += 2; continue
         if quote is None and ch == '*':
-            out.append('.+'); dynamic = True; i += 1; continue
+            out.append('[A-Za-z0-9._+-]+'); dynamic = True; i += 1; continue
         if quote is None and ch == '?':
-            # Unquoted ? is a single-character glob (r10 D2).
-            out.append('.'); dynamic = True; i += 1; continue
+            # Unquoted ? is a single-character glob (r10 D2),
+            # limited to the dead-token grammar (r11): it cannot
+            # match '/' or other non-token characters.
+            out.append('[A-Za-z0-9._+-]'); dynamic = True; i += 1; continue
         if quote is None and ch == '[':
-            # Unquoted bracket glob: [abc], [!abc], []abc].
+            # Unquoted bracket glob: [abc], [!abc], []abc],
+            # and POSIX classes [[:alpha:]] (r11 D2 exact).
+            pm = re.match(r'\[(!|\^)?\[:(\w+):\]\]', tpl[i:])
+            if pm:
+                posix = {'alpha': 'A-Za-z', 'digit': '0-9',
+                         'alnum': 'A-Za-z0-9', 'upper': 'A-Z',
+                         'lower': 'a-z', 'xdigit': 'A-Fa-f0-9',
+                         'punct': '._+-'}
+                chars = posix.get(pm.group(2))
+                if chars:
+                    out.append('[' + ('^/' if pm.group(1) else '')
+                               + chars + ']')
+                    dynamic = True; i += pm.end(); continue
+                out.append(re.escape(pm.group(0)))
+                i += pm.end(); continue
             j = i + 1
             if j < len(tpl) and tpl[j] in '!^':
                 j += 1
@@ -536,8 +654,25 @@ def _template_pattern(tpl):
                 neg = inner.startswith(('!', '^'))
                 if neg:
                     inner = inner[1:]
+                # POSIX classes [[:alpha:]] etc. (r11 D2 exact):
+                # map to the dead-token grammar subset; an
+                # invalid range such as [z-a] must not crash the
+                # classifier -- it matches nothing in shell glob
+                # terms here, so fall back to literal text.
+                posix = {'alpha': 'A-Za-z', 'digit': '0-9',
+                         'alnum': 'A-Za-z0-9', 'upper': 'A-Z',
+                         'lower': 'a-z', 'xdigit': 'A-Fa-f0-9',
+                         'punct': '._+-', 'space': ''}
+                for name, chars in posix.items():
+                    inner = inner.replace('[:' + name + ':]', chars)
                 inner = inner.replace('\\', '\\\\')
-                out.append('[' + ('^' if neg else '') + inner + ']')
+                cand = '[' + ('^/' if neg else '') + inner + ']'
+                try:
+                    re.compile(cand)
+                except re.error:
+                    out.append(re.escape(tpl[i:j + 1]))
+                    i = j + 1; continue
+                out.append(cand)
                 dynamic = True; i = j + 1; continue
             out.append(re.escape(ch)); i += 1; continue
         if quote is None and ch == '{':

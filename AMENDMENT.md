@@ -193,3 +193,34 @@ frozen snapshot (no dynamic provide templates; the four
 install hits are install-command lines): F 83/704,
 genuine-F 73/704, strict 71/704. Controls 36/36,
 tests 53/53, verify 119/119.
+
+## r11 correction (2026-12-28, Gemini REVISE exact D2/ip6tables/D6/paper/RESULTS/verify)
+
+Channel (d) template matching is exact and limited to the frozen
+dead-token grammar: dynamic spans ($var, $(...), ${...},
+backticks, unquoted *) match [A-Za-z0-9._+-]+ instead of .+,
+unquoted ? matches one grammar character, POSIX bracket classes
+([[:alpha:]] etc.) are modelled, an invalid range such as [z-a]
+resolves nothing and cannot crash the classifier, and (d)
+resolves dead tokens only. Channel (b) re-derivation is
+destination-exact under four boundaries: (1) destination operand
+only -- etc/init.d/<tok> as a source (install/cp from it, ln -s
+target, mv away from it) does not resolve; (2) exact basename --
+etc/init.d/ip6tables-save and .../ip6tables.initd do not resolve
+ip6tables (negative example), and a directory destination
+etc/init.d/ (or -t etc/init.d) resolves only a source whose
+basename is exactly the token; (3) command position --
+install/cp/ln/mv after then/do/else, in a subshell, after a
+pipe, or behind command/sudo/doas/env/VAR=val prefixes counts,
+heredoc bodies/comments/mentions do not; (4) $pkgname expansion
+in the destination only, exact-suffix rule unchanged. Paper
+limitations completed (eval/source/indirect-variable grammar,
+63 upstream init.d/*.in unfiltered, dynamic ineligible, D2/D6
+exactness, rpc.rquotad); RESULTS limitations state the same
+boundaries. verify adds one r11 guard (exact D2, ip6tables
+negative, D6 mv-away, paper limitations, doc counts).
+Headline unchanged on the frozen snapshot (no dynamic provide
+templates; the four install hits are exact destination lines):
+F 83/704, genuine-F 73/704, strict 71/704. Controls 36/36,
+tests 58/58, verify 120/120. Antigravity Neon xhigh consulted
+for the boundary design.

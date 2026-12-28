@@ -55,7 +55,7 @@ dead token (55) was audited against channels: (a) case match,
 (reported, genuine), (f) generic role (genuine, excluded from
 strict). Parser counts only \texttt{depend()} declarations, including
 semicolon/\&\&-chained and backslash-continued commands;
-controls 36/36, tests 53/53, verify 119/119.
+controls 36/36, tests 58/58, verify 120/120.
 
 \section{Results}
 \begin{table}[h]
@@ -104,8 +104,27 @@ installed under another name; six upstream-installed (b) tokens
 zfs-mount, udev) rest on build-system evidence rather than unpacked
 upstream tarballs — reversing all six raises genuine-F to at
 most 78/704 (udev alone does not move soft genuine-F, but would
-raise full-frame genuine dead-need to 6/714, all six to 7/714); the estimand is name resolvability in the frozen
-snapshot, not observed boot impact. A lint in aports CI resolving
+raise full-frame genuine dead-need to 6/714, all six to 7/714);
+dynamic soft declarations are ineligible by construction, and
+declarations built via \texttt{eval}, \texttt{source}/. of
+another file, or indirect variable expansion are outside the
+static grammar (a sourced \texttt{depend()} is not followed);
+the present set counts all 63 OpenRC upstream
+\texttt{init.d/*.in} basenames without filtering to the subset
+Alpine's openrc package actually installs on Linux, which can
+only overstate presence and understate dead names (conservative
+for genuine-F); channel (d) template matching is exact and
+limited to the frozen dead-token grammar (dynamic spans match
+only \texttt{[A-Za-z0-9.\_+-]+}, POSIX bracket classes modelled,
+invalid ranges resolve nothing; no templates occur in this
+snapshot), and channel (b) install-target re-derivation is
+destination-exact (source operands, \texttt{mv} away, heredoc
+bodies and inexact basenames such as
+\texttt{etc/init.d/ip6tables-save} do not resolve
+\texttt{ip6tables}); the rpc.rquotad (c) call is a frozen-rule
+resolution whose reversal leaves unit genuine-F unchanged; the
+estimand is name resolvability in the frozen snapshot, not
+observed boot impact. A lint in aports CI resolving
 soft targets against the same present set would catch the plain
 majority; the checker here is a measurement instrument, and
 upstream integration is the durable fix.

@@ -1,4 +1,4 @@
-# P194 Brief — final review (overall r10)
+# P194 Brief — final review (overall r11)
 Study: dead soft-ordering names in Alpine OpenRC scripts.
 Mechanism: depend() soft keywords use/after/before/want are
 non-failing in OpenRC; a renamed/removed target leaves boot green
@@ -32,13 +32,22 @@ substitutions consumed whole (paren depth per frame);
 need-only; recorded (b) evidence applied only when its
 evidencing APKBUILD is in the snapshot (nothing preset;
 all ten present here); verify genuine excludes (a)/(b)/(c)/(d),
-no-d and none-skipped checks. Controls 36/36, tests 53/53,
-verify 119/119 (rerunnable from this repo: raw/ tarballs included;
+no-d and none-skipped checks. Controls 36/36, tests 58/58,
+verify 120/120 (rerunnable from this repo: raw/ tarballs included;
 r8 adds raw-127 recompute, CLI resolved_b==10, 7/714 doc
 guard, raw full-frame reload).
 Regenerated units.json/taxonomy.json byte-identical to r5.
+r11 fixes: exact D2 dead-grammar template matching (dynamic
+span [A-Za-z0-9._+-]+, POSIX classes, invalid [z-a] safe, (d)
+dead tokens only); ip6tables negative (ip6tables-save/.initd
+destinations do not resolve); D6 four boundaries
+(destination-only, exact basename/dir-dest, command position
+incl. then/subshell/pipe/command with heredoc excluded,
+$pkgname destination-only); paper limitations completed
+(eval/source/indirect, 63 unfiltered, dynamic ineligible).
+Headline unchanged genuine-F 73/704.
 Repo https://github.com/dcz66614/alpine-openrc-soft-check
-(public, raw/ tarballs included). Attached 6 for r10 re-review:
+(public, raw/ tarballs included). Attached 6 for r11 re-review:
 soft_lib.py test_cli.py verify.py RESULTS.md
 TAXONOMY_AUDIT.md paper.tex. Do not claim to have read
 files neither attached nor actually imported/read.
