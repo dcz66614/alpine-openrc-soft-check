@@ -222,5 +222,5 @@ negative, D6 mv-away, paper limitations, doc counts).
 Headline unchanged on the frozen snapshot (no dynamic provide
 templates; the four install hits are exact destination lines):
 F 83/704, genuine-F 73/704, strict 71/704. Controls 36/36,
-tests 63/63, verify 121/121. Antigravity Neon xhigh consulted
+tests 68/68, verify 122/122. Antigravity Neon xhigh consulted
 for the boundary design.

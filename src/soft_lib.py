@@ -51,6 +51,28 @@ RESOLVED_B_EVIDENCE_PKG = {
 }
 
 
+def _norm_dest(dest):
+    """Shell quote removal for a destination operand (r14 B2):
+    concatenated quoting ip6tables"-save" is ip6tables-save, so
+    quotes are removed before exact matching, never treated as a
+    boundary the regex can backtrack around."""
+    return dest.replace('"', '').replace("'", '')
+
+
+def _dest_exact(dest, tok):
+    """Destination is exactly .../etc/init.d/<tok> (r14 B2):
+    etc must be a whole path component (xetc/ does not count)
+    and nothing may follow the token ($suffix, -save, .initd)."""
+    d = _norm_dest(dest)
+    return d == 'etc/init.d/' + tok or d.endswith('/etc/init.d/' + tok)
+
+
+def _dest_is_dir(dest):
+    d = _norm_dest(dest)
+    return d in ('etc/init.d', 'etc/init.d/') or \
+        d.endswith('/etc/init.d') or d.endswith('/etc/init.d/')
+
+
 def resolved_b_for(apkbuilds, dead):
     """Recorded (b) evidence applicable to this snapshot only.
 
@@ -78,10 +100,8 @@ def resolved_b_for(apkbuilds, dead):
             if not isinstance(txt, str):
                 continue
             hit = any(
-                re.search(r'etc/init\.d/' + re.escape(tok)
-                          + r'["\']?(?![A-Za-z0-9._+\-/])', dest)
-                or (re.search(r'etc/init\.d/["\']?$', dest)
-                    and tok in bases)
+                _dest_exact(dest, tok)
+                or (_dest_is_dir(dest) and tok in bases)
                 for dest, bases in _placement_destinations(txt))
             if not hit:
                 continue
@@ -89,112 +109,242 @@ def resolved_b_for(apkbuilds, dead):
     return out
 
 
+def _heredoc_delims(ln):
+    """Heredoc delimiters opened on one line (r14 B4).
+
+    << inside quotes, comments or $(...)/${...} opens nothing;
+    <<< is a herestring; delimiters may be quoted, backslash-
+    escaped (<<\\EOF) or contain - and . (<<EOF-1). Multiple
+    heredocs on one line queue in order."""
+    delims, stack, i = [], [], 0
+    while i < len(ln):
+        nxt, used = _advance_stack(stack, ln, i)
+        if used:
+            i = nxt; continue
+        if ln[i] == '#' and (i == 0 or ln[i - 1] in ' \t;'):
+            break
+        if ln[i:i + 2] == '<<' and ln[i:i + 3] != '<<<':
+            m = re.match(r'<<-?\s*(?:\\([A-Za-z0-9_][A-Za-z0-9_.-]*)'
+                         r"|'([^']+)'|\"([^\"]+)\""
+                         r'|([A-Za-z0-9_][A-Za-z0-9_.-]*))', ln[i:])
+            if m:
+                delims.append(next(g for g in m.groups() if g))
+                i += m.end(); continue
+        i += 1
+    return delims
+
+
 def _strip_heredocs(txt):
     """Remove heredoc bodies: text fed to a command is not itself
     a command, so an install line inside a heredoc is no evidence
-    (r11 D6 boundary 3)."""
-    out, delim = [], None
+    (r11 D6 boundary 3, r14 B4 quoting/comment/delimiter fixes)."""
+    out, queue = [], []
     for ln in txt.splitlines():
-        if delim is not None:
-            if ln.strip() == delim:
-                delim = None
+        if queue:
+            if ln.strip() == queue[0]:
+                queue.pop(0)
             continue
         out.append(ln)
-        m = re.search(r'<<-?\s*["\']?([A-Za-z_][A-Za-z0-9_]*)["\']?', ln)
-        if m and '<<<' not in ln:
-            delim = m.group(1)
+        queue.extend(_heredoc_delims(ln))
     return '\n'.join(out)
 
 
-def _placement_destinations(txt):
-    """Destination operands of file-placement commands (r11 D6).
+def _split_segments(ln):
+    """Split a shell line on top-level separators (r14 B3):
+    ; && || | & and subshell parentheses, never inside quotes,
+    backticks or $(...)/${...} -- a quoted "a;b" source operand
+    no longer splits the command. >& / &> redirections do not split."""
+    segs, cur, stack, i = [], [], [], 0
+    while i < len(ln):
+        nxt, used = _advance_stack(stack, ln, i)
+        if used:
+            cur.append(ln[i:nxt]); i = nxt; continue
+        two = ln[i:i + 2]
+        if two in ('&&', '||'):
+            segs.append(''.join(cur)); cur = []; i += 2; continue
+        ch = ln[i]
+        if ch in ';|()':
+            segs.append(''.join(cur)); cur = []; i += 1; continue
+        if ch == '&' and (i == 0 or ln[i - 1] != '>') \
+                and (i + 1 >= len(ln) or ln[i + 1] != '>'):
+            segs.append(''.join(cur)); cur = []; i += 1; continue
+        cur.append(ch); i += 1
+    segs.append(''.join(cur))
+    return segs
 
-    Four boundaries, all exact:
+
+_WRAPPER_ARG_OPTS = {
+    'sudo': 'ughpCTD', 'doas': 'uC', 'env': 'uCS', 'command': '',
+    'exec': 'a', 'time': '', 'nice': 'n', 'stdbuf': 'ioe',
+}
+
+
+def _strip_wrappers(toks):
+    """Strip command-position prefixes token-wise (r14 B3):
+    keywords, brace/subshell openers, case-arm labels, VAR=val
+    and wrappers with their own arguments (sudo -u root,
+    env -u FOO, command -p, time -p)."""
+    while toks:
+        t = toks[0]
+        if t in ('then', 'do', 'else', 'if', 'elif', 'while', 'until',
+                 '!', '{', '(', 'builtin'):
+            toks = toks[1:]; continue
+        if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*=\S*', t):
+            toks = toks[1:]; continue
+        if t.endswith(')') and len(toks) > 1 and \
+                toks[1] in ('install', 'cp', 'ln', 'mv'):
+            toks = toks[1:]; continue  # case-arm label
+        if t == 'case':
+            # case x in y) cmd -- drop through the arm label
+            for k, tok in enumerate(toks):
+                if tok.endswith(')'):
+                    toks = toks[k + 1:]; break
+            else:
+                return []
+            continue
+        if t in _WRAPPER_ARG_OPTS:
+            arg_opts = _WRAPPER_ARG_OPTS[t]
+            toks = toks[1:]
+            while toks:
+                o = toks[0]
+                if o == '--':
+                    toks = toks[1:]; break
+                if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*=\S*', o):
+                    toks = toks[1:]; continue
+                if o.startswith('--') and len(o) > 2:
+                    toks = toks[1:]
+                    if '=' not in o and o[2:] in (
+                            'user', 'group', 'host', 'prompt',
+                            'unset', 'chdir', 'split-string'):
+                        toks = toks[1:]
+                    continue
+                if o.startswith('-') and o != '-':
+                    # -u root / -uroot / -Eu root / plain flags
+                    consumed_next = False
+                    for pos, ch in enumerate(o[1:], 1):
+                        if ch in arg_opts:
+                            consumed_next = pos == len(o) - 1
+                            break
+                    toks = toks[1:]
+                    if consumed_next:
+                        toks = toks[1:]
+                    continue
+                break
+            continue
+        break
+    return toks
+
+
+_REDIR = re.compile(
+    r'(?:\d*(?:>>?|<<<?|<>|>&|<&|>\|)|\&>>?)(.*)$', re.S)
+
+
+def _install_directory_mode(toks):
+    """install -d creates directories (r14 B3): d counts only
+    before any argument-taking option, so -t<dir-with-d> and
+    -Dt <dir> are placements, -dm755 / -d are not."""
+    i = 0
+    while i < len(toks):
+        tok = toks[i]
+        if tok == '--':
+            return False
+        if tok == '--directory':
+            return True
+        if tok.startswith('-') and tok != '-':
+            if tok.startswith('--'):
+                i += 1; continue
+            for ch in tok[1:]:
+                if ch == 'd':
+                    return True
+                if ch in 'mogtS':
+                    break  # rest of token / next token is its arg
+            i += 1; continue
+        return False
+    return False
+
+
+def _placement_destinations(txt):
+    """Destination operands of file-placement commands (r11 D6,
+    r14 B3 shell-parser fixes).
+
     1. Destination only: etc/init.d/<tok> as a SOURCE operand
-       (install/cp from it, ln -s target, mv away from it) does
-       not resolve <tok>; only the destination operand counts
-       (last operand, or the -t/--target-directory argument).
-    2. Exact basename: destination etc/init.d/ip6tables-save or
-       .../ip6tables.initd does not resolve ip6tables (negative
-       example); a directory destination .../etc/init.d/ resolves
-       only a source whose basename is exactly the token.
-    3. Command position: install/cp/ln/mv after then/do/else, in
-       a subshell, after a pipe, or behind command/sudo/doas/env
-       or VAR=val prefixes counts; heredoc bodies, comments and
-       mere mentions (echo/rm/assignment) do not.
-    4. $pkgname expansion applies in the destination only, with
-       the r10 exact-suffix rule ($pkgnamefoo is another variable).
+       does not resolve <tok>; only the destination operand
+       counts (last operand, or -t/--target-directory argument,
+       including glued -tDIR).
+    2. Exact basename: destination etc/init.d/ip6tables-save
+       does not resolve ip6tables; a directory destination
+       resolves only a source whose basename is exactly the token.
+    3. Command position: after then/do/else/if/time, case arms,
+       brace groups, subshells, pipes, or behind wrappers with
+       arguments (sudo -u root) counts; heredoc bodies, comments
+       and mere mentions (echo/rm/assignment) do not. Segment
+       splitting is quote-aware.
+    4. Redirections (>, >>, 2>&1, &>log, <<<word, also after --)
+       are never operands.
     Returns list of (destination, [source basenames]).
     """
     joined = _strip_heredocs(txt).replace('\\\n', ' ')
     out = []
     for ln in joined.splitlines():
         ln = _strip_comment(ln)
-        for seg in re.split(r';|&&|\|\||(?<!\|)\|(?!\|)', ln):
-            seg = seg.strip().lstrip('(').strip()
-            # r13 D6: case-arm command position --
-            # `case x in y) install ...;; esac` and bare `*) cmd`.
-            seg = re.sub(r'^case\b[^)]*\)\s*', '', seg)
-            seg = re.sub(r'^[^\s()]+\)\s+', '', seg) \
-                if re.match(r'^[^\s()]+\)\s+(?:install|cp|ln|mv)\b', seg) else seg
-            # Strip command-position prefixes repeatedly.
-            while True:
-                m = re.match(r'(?:then|do|else|if|elif|while|until|time|!'
-                             r'|command|sudo|doas|env|\{'
-                             r'|[A-Za-z_][A-Za-z0-9_]*=\S+)\s+', seg)
-                if not m:
-                    # Wrapper flags: env -i, sudo -E/-u root,
-                    # command -p -- (Neon xhigh r11 check).
-                    m = re.match(r'(?:-[A-Za-z]+\s+|--\s+)', seg) \
-                        if seg.startswith('-') else None
-                if not m:
-                    break
-                seg = seg[m.end():].lstrip('(').strip()
-            m = re.match(r'(install|cp|ln|mv)\b\s*(.*)$', seg, re.S)
-            if not m:
+        for seg in _split_segments(ln):
+            toks = _strip_wrappers(_split_tokens(seg.strip()))
+            if not toks or toks[0] not in ('install', 'cp', 'ln', 'mv'):
                 continue
-            toks = _split_tokens(m.group(2))
-            if m.group(1) == 'install' and any(
-                    tok == '--directory' or
-                    (tok.startswith('-') and not tok.startswith('--')
-                     and 'd' in tok[1:]) for tok in toks):
-                continue  # install -d creates dirs, not a file
-            operands, target_dir, i = [], None, 0
+            cmd, toks = toks[0], toks[1:]
+            if cmd == 'install' and _install_directory_mode(toks):
+                continue
+            operands, target_dir, i, after_dd = [], None, 0, False
             while i < len(toks):
                 tok = toks[i]
-                # r13 D6: redirections are not operands -- a
-                # trailing >/dev/null must not become the
-                # destination; `> file` consumes its argument.
-                if re.fullmatch(r'(?:\d*>>?|\d*<<?|&>>?)(?:\S+)?', tok) \
-                        and ('>' in tok or '<' in tok):
-                    i += 2 if re.fullmatch(r'(?:\d*>>?|\d*<<?|&>>?)', tok) \
-                        and i + 1 < len(toks) else 1
+                m = _REDIR.fullmatch(tok)
+                if m and ('>' in tok or '<' in tok):
+                    # operator alone consumes the next token
+                    i += 2 if m.group(1) == '' and i + 1 < len(toks) else 1
                     continue
-                if tok == '--':
-                    operands.extend(toks[i + 1:]); break
-                if (tok in ('-t', '--target-directory') or
-                        re.fullmatch(r'-[A-Za-z]*t', tok)) and i + 1 < len(toks):
-                    target_dir = toks[i + 1]; i += 2; continue
-                if tok.startswith('--target-directory='):
-                    target_dir = tok.split('=', 1)[1]; i += 1; continue
-                if tok.startswith('-') and tok != '-':
-                    # Options with a separate argument in common
-                    # APKBUILD usage: -m 755, -o owner, -g group.
-                    if re.fullmatch(r'-[a-zA-Z]*[mog]', tok) and i + 1 < len(toks):
-                        i += 2
-                    else:
-                        i += 1
-                    continue
+                if tok == '--' and not after_dd:
+                    after_dd = True; i += 1; continue
+                if not after_dd and tok.startswith('-') and tok != '-':
+                    if tok in ('-t', '--target-directory') \
+                            and i + 1 < len(toks):
+                        target_dir = toks[i + 1]; i += 2; continue
+                    if tok.startswith('--target-directory='):
+                        target_dir = tok.split('=', 1)[1]; i += 1; continue
+                    if not tok.startswith('--'):
+                        # combined flags; an argument-taking flag
+                        # ends the token (glued arg) or consumes
+                        # the next token: -Dm755, -tDIR, -m 755.
+                        done = False
+                        for pos, ch in enumerate(tok[1:], 1):
+                            if ch in 'mogtS':
+                                rest = tok[pos + 1:]
+                                if ch == 't':
+                                    if rest:
+                                        target_dir = rest.lstrip('=')
+                                        i += 1
+                                    elif i + 1 < len(toks):
+                                        target_dir = toks[i + 1]; i += 2
+                                    else:
+                                        i += 1
+                                elif rest:
+                                    i += 1
+                                else:
+                                    i += 2
+                                done = True
+                                break
+                        if done:
+                            continue
+                    i += 1; continue
                 operands.append(tok); i += 1
             if target_dir is not None:
-                dest = target_dir if target_dir.endswith(('/', '/"', "/'")) \
+                dest = target_dir if _norm_dest(target_dir).endswith('/') \
                     else target_dir + '/'
                 sources = operands
             elif len(operands) >= 2:
                 dest, sources = operands[-1], operands[:-1]
             else:
                 continue
-            bases = [os.path.basename(s.strip('"\'').rstrip('/'))
+            bases = [os.path.basename(_norm_dest(s).rstrip('/'))
                      for s in sources]
             out.append((dest, bases))
     return out
@@ -227,10 +377,8 @@ def derive_resolved_b(units, present, apkbuilds):
         hits = []
         for path, dests in placed.items():
             for dest, bases in dests:
-                exact = re.search(r'etc/init\.d/' + re.escape(tok)
-                                  + r'["\']?(?![A-Za-z0-9._+\-/])', dest)
-                dir_dest = (re.search(r'etc/init\.d/["\']?$', dest)
-                            and tok in bases)
+                exact = _dest_exact(dest, tok)
+                dir_dest = _dest_is_dir(dest) and tok in bases
                 if exact or dir_dest:
                     hits.append(path); break
         if hits and tok not in resolved:
@@ -242,15 +390,15 @@ def derive_resolved_b(units, present, apkbuilds):
             # when suffix does not start [A-Za-z0-9_] -- $pkgnamefoo
             # is a different variable, not $pkgname + 'foo' (r10).
             for m in re.finditer(
-                    r'etc/init\.d/[\"\']?(?:\$\{pkgname\}'
+                    r'(?:^|/)etc/init\.d/(?:\$\{pkgname\}'
                     r'([A-Za-z0-9._+-]*)|\$pkgname'
-                    r'((?:[-.+][A-Za-z0-9._+-]*)?))[\"\']?(?![A-Za-z0-9._+\-/])',
-                    dest):
+                    r'((?:[-.+][A-Za-z0-9._+-]*)?))$',
+                    _norm_dest(dest)):
                 cand = pkg + (m.group(1) if m.group(1) is not None
                               else m.group(2))
                 if cand in dead and cand not in resolved:
                     resolved[cand] = f'$pkgname expansion install target: {path}'
-            if re.search(r'etc/init\.d/["\']?$', dest):
+            if _dest_is_dir(dest):
                 for base in bases:
                     cand = None
                     mm = re.fullmatch(r'["\']?\$\{pkgname\}([A-Za-z0-9._+-]*)["\']?', base)
@@ -671,45 +819,39 @@ def _template_pattern(tpl):
             # match '/' or other non-token characters.
             out.append('[A-Za-z0-9._+-]'); dynamic = True; i += 1; continue
         if quote is None and ch == '[':
-            # Unquoted bracket glob: [abc], [!abc], []abc],
-            # and POSIX classes [[:alpha:]] (r11 D2 exact).
-            pm = re.match(r'\[(!|\^)?\[:(\w+):\]\]', tpl[i:])
-            if pm:
-                posix = {'alpha': 'A-Za-z', 'digit': '0-9',
-                         'alnum': 'A-Za-z0-9', 'upper': 'A-Z',
-                         'lower': 'a-z', 'xdigit': 'A-Fa-f0-9',
-                         'punct': '._+-'}
-                chars = posix.get(pm.group(2))
-                if chars:
-                    out.append('[' + ('^/' if pm.group(1) else '')
-                               + chars + ']')
-                    dynamic = True; i += pm.end(); continue
-                out.append(re.escape(pm.group(0)))
-                i += pm.end(); continue
+            # Unquoted bracket glob (r14 B5): [abc], [!abc],
+            # []abc], [!]] and mixed POSIX classes such as
+            # [[:alpha:]0-9] / [a[:digit:]]. Scan for the closing
+            # bracket, skipping [:name:] spans and a literal ]
+            # in first position; the old scan stopped at the
+            # POSIX inner ] and the standalone-class branch was
+            # dead for mixed forms.
             j = i + 1
             if j < len(tpl) and tpl[j] in '!^':
                 j += 1
             if j < len(tpl) and tpl[j] == ']':
                 j += 1
             while j < len(tpl) and tpl[j] != ']':
-                j += 1
+                pm = re.match(r'\[:(\w+):\]', tpl[j:])
+                j += pm.end() if pm else 1
             if j < len(tpl) and j > i + 1:
                 inner = tpl[i + 1:j]
                 neg = inner.startswith(('!', '^'))
                 if neg:
                     inner = inner[1:]
-                # POSIX classes [[:alpha:]] etc. (r11 D2 exact):
-                # map to the dead-token grammar subset; an
-                # invalid range such as [z-a] must not crash the
-                # classifier -- it matches nothing in shell glob
-                # terms here, so fall back to literal text.
                 posix = {'alpha': 'A-Za-z', 'digit': '0-9',
                          'alnum': 'A-Za-z0-9', 'upper': 'A-Z',
                          'lower': 'a-z', 'xdigit': 'A-Fa-f0-9',
                          'punct': '._+-', 'space': ''}
                 for name, chars in posix.items():
                     inner = inner.replace('[:' + name + ':]', chars)
-                inner = inner.replace('\\', '\\\\')
+                # Escape class metacharacters that are literal
+                # here (] first-position, ^, backslash); keep
+                # ranges. An invalid range [z-a] falls back to
+                # literal text instead of crashing.
+                inner = inner.replace('\\', '\\\\').replace(']', '\\]')
+                if inner.startswith('^'):
+                    inner = '\\' + inner
                 cand = '[' + ('^/' if neg else '') + inner + ']'
                 try:
                     re.compile(cand)

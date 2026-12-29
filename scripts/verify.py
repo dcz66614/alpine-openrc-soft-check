@@ -191,8 +191,8 @@ def main():
          os.path.join(ROOT, 'tests'), '-v'],
         capture_output=True, text=True)
     ck('unittest exit 0', proc.returncode == 0)
-    ck('unittest count == 63', 'Ran ' in proc.stderr
-       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 63)
+    ck('unittest count == 68', 'Ran ' in proc.stderr
+       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 68)
     ck('unittest none skipped (snapshot present)',
        'skipped=' not in proc.stderr and 'OK' in proc.stderr)
 
@@ -273,13 +273,13 @@ def main():
 
     # Gemini r11 check (1): exact D2 dead-grammar, ip6tables
     # negative, D6 destination boundaries, paper limitations,
-    # RESULTS/BRIEF/paper counts tests 63/63 verify 121/121.
+    # RESULTS/BRIEF/paper counts tests 68/68 verify 122/122.
     _u = {'main/a/a.initd': 'depend() {\n use ip6tables svc-x\n}'}
-    ck('r11 exact D2/ip6tables-neg/D6/paper-limitations 63/121',
-       'tests 63/63, verify 121/121' in paper
-       and 'tests 63/63, verify 121/121' in results
-       and 'tests 63/63' in open(os.path.join(ROOT, 'BRIEF.md')).read()
-       and 'eval' in paper and '63' in paper
+    ck('r11 exact D2/ip6tables-neg/D6/paper-limitations 68/122',
+       'tests 68/68, verify 122/122' in paper
+       and 'tests 68/68, verify 122/122' in results
+       and 'tests 68/68' in open(os.path.join(ROOT, 'BRIEF.md')).read()
+       and 'eval' in paper and '68' in paper
        and 'ip6tables-save' in results
        and _sl.taxonomy_category('svc-a/b', set(), set(),
                                  ['svc-*'], {}) == 'plain'
@@ -292,7 +292,7 @@ def main():
 
     # Gemini r12->r13 check (1): dead-set limit, iptables path
     # alone negative, D6 case/brace/redirect, wording.
-    ck('r13 dead-limit/iptables-neg/D6/wording 63/121',
+    ck('r13 dead-limit/iptables-neg/D6/wording 68/122',
        '-- all ten are here' not in results
        and _sl.resolved_b_for(
            {'main/iptables/APKBUILD': 'pkgname=iptables\n'},
@@ -309,6 +309,22 @@ def main():
            {'main/a/a.initd': 'depend() {\n use svc-x\n}'}, set(),
            {'main/b/APKBUILD':
             'install -Dm755 x "$pkgdir"/etc/init.d/svc-x >/dev/null 2>&1\n'}))
+
+
+    # Gemini r13->r14 check (1): B2-B5 parser boundaries.
+    _u14 = {'main/a/a.initd': 'depend() {\n use svc-x ip6tables\n}'}
+    def _d14(apk):
+        return _sl.derive_resolved_b(_u14, set(), {'main/b/APKBUILD': apk})
+    ck('r14 B2-B5 boundaries 68/122',
+       'ip6tables' not in _d14('install x "$pkgdir"/etc/init.d/ip6tables"-save"\n')
+       and 'ip6tables' not in _d14('install x "$pkgdir"/xetc/init.d/ip6tables\n')
+       and 'svc-x' in _d14('sudo -u root install x "$pkgdir"/etc/init.d/svc-x\n')
+       and 'svc-x' in _d14('install -- x "$pkgdir"/etc/init.d/svc-x >/dev/null\n')
+       and 'svc-x' in _d14('echo "<<EOF"\ninstall x etc/init.d/svc-x\n')
+       and 'svc-x' not in _d14('cat <<EOF-1\ninstall x etc/init.d/svc-x\nEOF-1\n')
+       and _sl.taxonomy_category('svc-1', set(), set(),
+                                 ['svc-[[:alpha:]0-9]'], {})
+       == 'd_dynamic_provide')
 
 
     passed = sum(ok for _n, ok in CHECKS)

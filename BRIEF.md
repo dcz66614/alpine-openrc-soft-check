@@ -33,8 +33,8 @@ need-only; recorded (b) evidence applied only when its
 evidencing APKBUILD is in the snapshot (nothing preset;
 all ten recorded tokens are dead here and meet
 the r13 dead-set + install-evidence conditions); verify genuine excludes (a)/(b)/(c)/(d),
-no-d and none-skipped checks. Controls 36/36, tests 63/63,
-verify 121/121 (rerunnable from this repo: raw/ tarballs included;
+no-d and none-skipped checks. Controls 36/36, tests 68/68,
+verify 122/122 (rerunnable from this repo: raw/ tarballs included;
 r8 adds raw-127 recompute, CLI resolved_b==10, 7/714 doc
 guard, raw full-frame reload).
 Regenerated units.json/taxonomy.json byte-identical to r5.
@@ -52,12 +52,21 @@ destination-exact install line in the evidencing APKBUILD
 (main/iptables/APKBUILD alone does not resolve ip6tables);
 D6 shell boundaries extended (case-arm, brace group, if/time
 prefixes, trailing redirections not operands); RESULTS
-wording clarified. Tests 63/63, verify 121/121.
+wording clarified.
+r14 fixes (Gemini r13 REVISE B2-B5): destination-exact matching
+after shell quote removal (ip6tables"-save", ip6tables$suffix,
+xetc/ do not resolve; subshell directory destination does);
+quote-aware segment splitting, wrapper arguments (sudo -u
+root), redirections after -- and multi-char forms, glued
+-tDIR; heredoc delimiters ignored in quotes/comments and
+escaped/hyphenated forms stripped; mixed POSIX bracket classes
+and [!]] templates. Tests 68/68, verify 122/122.
 Headline unchanged genuine-F 73/704.
 Repo https://github.com/dcz66614/alpine-openrc-soft-check
-(public, raw/ tarballs included). Attached 6 for r13 re-review:
-soft_lib.py test_cli.py verify.py RESULTS.md
-TAXONOMY_AUDIT.md paper.tex. Do not claim to have read
+(public, raw/ tarballs included). Attached 10 for r14 re-review:
+BRIEF.md soft_lib.py test_cli.py verify.py run_main.py
+RESULTS.md TAXONOMY_AUDIT.md paper.tex summary.json
+taxonomy.json. Do not claim to have read
 files neither attached nor actually imported/read.
 Challenge independently; strongest counter-argument; minimum
 revisions. End literal FINAL_VERDICT: PASS / REVISE / FAIL,

@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -563,13 +564,72 @@ class ChannelDTest(unittest.TestCase):
         self.assertNotIn('svc-x', der('echo install etc/init.d/svc-x\n'))
 
     def test_r13_docs_counts_and_wording(self):
-        # r13: RESULTS/BRIEF/paper state 63/63 + 121/121 and the
+        # r14: RESULTS/BRIEF/paper state 68/68 + 122/122 and the
         # '-- all ten are here' wording is gone.
         for name in ('RESULTS.md', 'BRIEF.md', 'paper.tex'):
             txt = open(os.path.join(ROOT, name)).read()
-            self.assertIn('63/63', txt, name)
-            self.assertIn('121/121', txt, name)
+            self.assertIn('68/68', txt, name)
+            self.assertIn('122/122', txt, name)
             self.assertNotIn('-- all ten are here', txt, name)
+
+    def _der(self, apk, tok='svc-x'):
+        units = {'main/a/a.initd': 'depend() {\n use %s\n}' % tok}
+        return soft_lib.derive_resolved_b(
+            units, set(), {'main/b/APKBUILD': apk})
+
+    def test_r14_b2_destination_exact(self):
+        # B2: quote-concatenation / $suffix / xetc do not resolve;
+        # subshell directory destination does.
+        for apk in ('install x "$pkgdir"/etc/init.d/ip6tables"-save"\n',
+                    'install x "$pkgdir"/etc/init.d/ip6tables$suffix\n',
+                    'install x "$pkgdir"/xetc/init.d/ip6tables\n'):
+            self.assertNotIn('ip6tables', self._der(apk, 'ip6tables'), apk)
+        self.assertIn('svc-x', self._der(
+            '(cd "$pkgdir"; install -Dm755 svc-x etc/init.d/)\n'))
+
+    def test_r14_b3_segments_wrappers_redirects(self):
+        # B3: quote-aware splitting, wrapper arguments,
+        # redirections after --, multi-char redirections, -tDIR.
+        for apk in ('install x "a;b" "$pkgdir"/etc/init.d/svc-x\n',
+                    'sudo -u root install x "$pkgdir"/etc/init.d/svc-x\n',
+                    'doas -u root install x "$pkgdir"/etc/init.d/svc-x\n',
+                    'env -u FOO install x "$pkgdir"/etc/init.d/svc-x\n',
+                    'install -- x "$pkgdir"/etc/init.d/svc-x >/dev/null\n',
+                    'install x "$pkgdir"/etc/init.d/svc-x 2>&1\n',
+                    'install x "$pkgdir"/etc/init.d/svc-x &>log\n',
+                    'install -t"$pkgdir"/etc/init.d svc-x\n',
+                    'install -tetc/init.d svc-x\n'):
+            self.assertIn('svc-x', self._der(apk), apk)
+        self.assertNotIn('svc-x', self._der(
+            'install -dm755 "$pkgdir"/etc/init.d/svc-x\n'))
+
+    def test_r14_b4_heredoc_delimiters(self):
+        # B4: << in quotes/comments opens nothing; escaped and
+        # hyphenated delimiters strip their bodies only.
+        self.assertIn('svc-x', self._der(
+            'echo "<<EOF" # <<EOF\ninstall x etc/init.d/svc-x\n'))
+        self.assertNotIn('svc-x', self._der(
+            'cat <<\\EOF\ninstall x etc/init.d/svc-x\nEOF\n'))
+        self.assertNotIn('svc-x', self._der(
+            'cat <<EOF-1\ninstall x etc/init.d/svc-x\nEOF-1\n'))
+        self.assertIn('svc-x', self._der(
+            'cat <<EOF-1\nbody\nEOF-1\ninstall x etc/init.d/svc-x\n'))
+
+    def test_r14_b5_template_brackets(self):
+        # B5: mixed POSIX classes and [!]] bracket forms.
+        self.assertEqual(self.cat('svc-[[:alpha:]0-9]', 'svc-1'),
+                         'd_dynamic_provide')
+        self.assertEqual(self.cat('svc-[a[:digit:]]', 'svc-1'),
+                         'd_dynamic_provide')
+        self.assertEqual(self.cat('svc-[!]]', 'svc-x'),
+                         'd_dynamic_provide')
+        pat = soft_lib._template_pattern('svc-[!]]')
+        self.assertIsNone(re.fullmatch(pat, 'svc-]'))
+
+    def test_r14_genuine_headline_unchanged_docs(self):
+        for name in ('RESULTS.md', 'BRIEF.md', 'paper.tex'):
+            txt = open(os.path.join(ROOT, name)).read()
+            self.assertIn('73/704', txt, name)
 
     def test_load_generic_tarball_prefix(self):
         with tempfile.TemporaryDirectory() as td:
