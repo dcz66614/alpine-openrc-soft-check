@@ -169,9 +169,9 @@ def main():
        {'avahi-daemon', 'nut-upsd', 'redis-openvas', 'udev', 'udev-settle'}
        and full['dead_need_token_audit']['udev']['instances'] == 4
        and full['dead_need_token_audit']['redis-openvas']['category'] == 'plain')
-    ck('apkbuild scanned 12870 pkgname targets 400',
+    ck('apkbuild scanned 12870 pkgname targets 391',
        summary['taxonomy_audit']['apkbuild_files_scanned'] == 12870
-       and summary['taxonomy_audit']['pkgname_install_targets_scanned'] == 400)
+       and summary['taxonomy_audit']['pkgname_install_targets_scanned'] == 391)
 
     # snapshot + protocol hashes
     for key, fname in [('aports_sha256', 'raw/aports-master.tar.gz'),
@@ -191,8 +191,8 @@ def main():
          os.path.join(ROOT, 'tests'), '-v'],
         capture_output=True, text=True)
     ck('unittest exit 0', proc.returncode == 0)
-    ck('unittest count == 68', 'Ran ' in proc.stderr
-       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 68)
+    ck('unittest count == 73', 'Ran ' in proc.stderr
+       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 73)
     ck('unittest none skipped (snapshot present)',
        'skipped=' not in proc.stderr and 'OK' in proc.stderr)
 
@@ -212,7 +212,7 @@ def main():
     ck('paper rpc sensitivity 107/46', '107 genuine token' in paper)
     ck('paper no personal mirror', 'hydrar' not in paper)
     tax = open(os.path.join(ROOT, 'TAXONOMY_AUDIT.md')).read()
-    ck('taxonomy pkgname 400 recorded', '400 $pkgname' in tax)
+    ck('taxonomy pkgname 391 recorded', '391 $pkgname' in tax)
     ck('taxonomy need audit section', 'dead_need_token_audit' in tax)
     rows = [ln for ln in tax.splitlines() if ln.startswith('| `')]
     soft_rows = rows[:55]
@@ -273,13 +273,13 @@ def main():
 
     # Gemini r11 check (1): exact D2 dead-grammar, ip6tables
     # negative, D6 destination boundaries, paper limitations,
-    # RESULTS/BRIEF/paper counts tests 68/68 verify 122/122.
+    # RESULTS/BRIEF/paper counts tests 73/73 verify 123/123.
     _u = {'main/a/a.initd': 'depend() {\n use ip6tables svc-x\n}'}
-    ck('r11 exact D2/ip6tables-neg/D6/paper-limitations 68/122',
-       'tests 68/68, verify 122/122' in paper
-       and 'tests 68/68, verify 122/122' in results
-       and 'tests 68/68' in open(os.path.join(ROOT, 'BRIEF.md')).read()
-       and 'eval' in paper and '68' in paper
+    ck('r11 exact D2/ip6tables-neg/D6/paper-limitations 73/123',
+       'tests 73/73, verify 123/123' in paper
+       and 'tests 73/73, verify 123/123' in results
+       and 'tests 73/73' in open(os.path.join(ROOT, 'BRIEF.md')).read()
+       and 'eval' in paper and '73' in paper
        and 'ip6tables-save' in results
        and _sl.taxonomy_category('svc-a/b', set(), set(),
                                  ['svc-*'], {}) == 'plain'
@@ -292,7 +292,7 @@ def main():
 
     # Gemini r12->r13 check (1): dead-set limit, iptables path
     # alone negative, D6 case/brace/redirect, wording.
-    ck('r13 dead-limit/iptables-neg/D6/wording 68/122',
+    ck('r13 dead-limit/iptables-neg/D6/wording 73/123',
        '-- all ten are here' not in results
        and _sl.resolved_b_for(
            {'main/iptables/APKBUILD': 'pkgname=iptables\n'},
@@ -315,7 +315,7 @@ def main():
     _u14 = {'main/a/a.initd': 'depend() {\n use svc-x ip6tables\n}'}
     def _d14(apk):
         return _sl.derive_resolved_b(_u14, set(), {'main/b/APKBUILD': apk})
-    ck('r14 B2-B5 boundaries 68/122',
+    ck('r14 B2-B5 boundaries 73/123',
        'ip6tables' not in _d14('install x "$pkgdir"/etc/init.d/ip6tables"-save"\n')
        and 'ip6tables' not in _d14('install x "$pkgdir"/xetc/init.d/ip6tables\n')
        and 'svc-x' in _d14('sudo -u root install x "$pkgdir"/etc/init.d/svc-x\n')
@@ -326,6 +326,27 @@ def main():
                                  ['svc-[[:alpha:]0-9]'], {})
        == 'd_dynamic_provide')
 
+
+    # Gemini r14->r15 check (1): N1 shared scan syncs summary/
+    # taxonomy, N2 install -m755 -d, N3 >|/<& split, N4 bogus
+    # POSIX, N5 docs counts 73/123.
+    _hits, _pkg, _tgt = _sl.install_target_scan(
+        _apk, set(summary['taxonomy_audit']['all_frame_dead_tokens_scanned']))
+    _u15 = {'main/a/a.initd': 'depend() {\n use svc-x\n}'}
+    def _d15(apk):
+        return _sl.derive_resolved_b(_u15, set(), {'main/b/APKBUILD': apk})
+    ck('r15 N1-N5 shared-scan/install-d/split/posix/docs 73/123',
+       _hits == summary['taxonomy_audit']['apkbuild_install_hits_b']
+       and _pkg == summary['taxonomy_audit']['pkgname_expansion_hits_b']
+       and _tgt == summary['taxonomy_audit']['pkgname_install_targets_scanned'] == 391
+       and all(taxonomy[t]['apkbuild_install_hits'] == _hits.get(t, [])
+               for t in taxonomy)
+       and 'svc-x' not in _d15('install -m 755 -d "$pkgdir"/etc/init.d/svc-x\n')
+       and 'svc-x' in _d15('install x "$pkgdir"/etc/init.d/svc-x >| log\n')
+       and 'svc-x' in _d15('install x "$pkgdir"/etc/init.d/svc-x <&0\n')
+       and _sl._template_pattern('svc-[[:bogus:]]') is None
+       and 'tests 73/73, verify 123/123' in paper
+       and 'tests 73/73, verify 123/123' in results)
 
     passed = sum(ok for _n, ok in CHECKS)
     print(f'verify {passed}/{len(CHECKS)}')

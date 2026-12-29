@@ -100,23 +100,12 @@ def main():
     all_dead = sorted(set(dead_counter)
                       | {x for r in all_recs for x in r['dead_tokens']}
                       | {x for r in all_recs for x in r['need_dead_tokens']})
-    apk_install_hits = {}
-    pkgname_hits = {}
-    for tok in all_dead:
-        hits = [p for p, txt in apkbuilds.items()
-                if re.search(r'etc/init\.d/' + re.escape(tok) + r'(?![A-Za-z0-9._+-])', txt)]
-        if hits:
-            apk_install_hits[tok] = sorted(hits)
-    for path, txt in apkbuilds.items():
-        pkg = path.split('/')[1]
-        for m in re.finditer(r'etc/init\.d/["\']?(?:\$\{pkgname\}|\$pkgname)([A-Za-z0-9._+-]*)["\']?', txt):
-            cand = pkg + m.group(1)
-            if cand in all_dead:
-                pkgname_hits.setdefault(cand, []).append(path)
-    pkgname_hits = {k: sorted(set(v)) for k, v in sorted(pkgname_hits.items())}
-    pkgname_targets = sum(len(re.findall(
-        r'etc/init\.d/["\']?(?:\$\{pkgname\}|\$pkgname)([A-Za-z0-9._+-]*)["\']?', txt))
-        for txt in apkbuilds.values())
+    # r15 N1: shared destination-exact scan -- same function
+    # derive_resolved_b uses, so summary/taxonomy cannot diverge
+    # from the census/CLI resolution (old regex scan counted
+    # source operands and mentions).
+    apk_install_hits, pkgname_hits, pkgname_targets = \
+        soft_lib.install_target_scan(apkbuilds, set(all_dead))
     dynamic_provide_lines = len(dyn_templates)
     lower_present = {x.lower() for x in present}
     # (a) scan covers every full-frame dead token (soft + need-only),

@@ -12,7 +12,7 @@ initd files and OpenRC upstream init.d/*.in files (template
 matching implemented in soft_lib.py, extraction tested). (b)
 APKBUILD install-target hits re-derived from all 12,870 APKBUILDs
 over all 57 full-frame dead tokens (soft + need), including
-$pkgname/${pkgname} expansion (400 $pkgname install-target
+$pkgname/${pkgname} expansion (391 $pkgname install-target
 occurrences, recorded in summary.json
 taxonomy_audit.pkgname_install_targets_scanned; an earlier draft
 said 363, which no recorded count supported -- corrected r4);

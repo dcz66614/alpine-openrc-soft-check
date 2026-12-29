@@ -163,10 +163,12 @@ def _split_segments(ln):
         if two in ('&&', '||'):
             segs.append(''.join(cur)); cur = []; i += 2; continue
         ch = ln[i]
-        if ch in ';|()':
+        if ch in ';()' or (ch == '|' and (i == 0 or ln[i - 1] != '>')):
+            # >| is a redirection, not a pipe (r15 N3)
             segs.append(''.join(cur)); cur = []; i += 1; continue
-        if ch == '&' and (i == 0 or ln[i - 1] != '>') \
+        if ch == '&' and (i == 0 or ln[i - 1] not in '<>') \
                 and (i + 1 >= len(ln) or ln[i + 1] != '>'):
+            # <& / >& are redirections, not background (r15 N3)
             segs.append(''.join(cur)); cur = []; i += 1; continue
         cur.append(ch); i += 1
     segs.append(''.join(cur))
@@ -236,13 +238,15 @@ def _strip_wrappers(toks):
 
 
 _REDIR = re.compile(
-    r'(?:\d*(?:>>?|<<<?|<>|>&|<&|>\|)|\&>>?)(.*)$', re.S)
+    r'(?:\d*(?:>\||>&|>>?|<&|<<<?|<>)|\&>>?)(.*)$', re.S)
 
 
 def _install_directory_mode(toks):
-    """install -d creates directories (r14 B3): d counts only
-    before any argument-taking option, so -t<dir-with-d> and
-    -Dt <dir> are placements, -dm755 / -d are not."""
+    """install -d creates directories (r14 B3, r15 N2): d counts
+    anywhere among options, but argument-taking options consume
+    their argument first -- install -m 755 -d DIR and
+    install -m755 -d DIR are directory creation, while a d inside
+    an argument (-t<dir-with-d>, -m d) is not."""
     i = 0
     while i < len(toks):
         tok = toks[i]
@@ -250,15 +254,24 @@ def _install_directory_mode(toks):
             return False
         if tok == '--directory':
             return True
+        if tok.startswith('--'):
+            if '=' not in tok and tok[2:] in (
+                    'mode', 'owner', 'group', 'target-directory',
+                    'suffix', 'context'):
+                i += 2
+            else:
+                i += 1
+            continue
         if tok.startswith('-') and tok != '-':
-            if tok.startswith('--'):
-                i += 1; continue
-            for ch in tok[1:]:
+            consumed_next = False
+            for pos, ch in enumerate(tok[1:], 1):
                 if ch == 'd':
                     return True
                 if ch in 'mogtS':
-                    break  # rest of token / next token is its arg
-            i += 1; continue
+                    consumed_next = pos == len(tok) - 1
+                    break
+            i += 2 if consumed_next else 1
+            continue
         return False
     return False
 
@@ -350,6 +363,53 @@ def _placement_destinations(txt):
     return out
 
 
+def install_target_scan(apkbuilds, dead):
+    """Shared destination-exact install-target scan (r15 N1).
+
+    Single source for derive_resolved_b, run_main summary and
+    taxonomy: exact etc/init.d/<tok> destinations, directory
+    destinations with exact source basename, and $pkgname
+    expansion (destination or directory-source basename).
+    Returns (apk_hits, pkgname_hits, pkgname_targets) where
+    pkgname_targets counts placement destinations/source
+    basenames carrying a $pkgname form (scanned, hit or not)."""
+    placed = {p: _placement_destinations(txt)
+              for p, txt in apkbuilds.items() if 'etc/init.d' in txt}
+    apk_hits, pkgname_hits, pkgname_targets = {}, {}, 0
+    for tok in sorted(dead):
+        hits = [path for path, dests in placed.items()
+                if any(_dest_exact(dest, tok)
+                       or (_dest_is_dir(dest) and tok in bases)
+                       for dest, bases in dests)]
+        if hits:
+            apk_hits[tok] = sorted(hits)
+    for path, dests in placed.items():
+        pkg = path.split('/')[1]
+        for dest, bases in dests:
+            cands = []
+            for m in re.finditer(
+                    r'(?:^|/)etc/init\.d/(?:\$\{pkgname\}'
+                    r'([A-Za-z0-9._+-]*)|\$pkgname'
+                    r'((?:[-.+][A-Za-z0-9._+-]*)?))$',
+                    _norm_dest(dest)):
+                cands.append(pkg + (m.group(1) if m.group(1) is not None
+                                    else m.group(2)))
+            if _dest_is_dir(dest):
+                for base in bases:
+                    mm = re.fullmatch(
+                        r'["\']?\$\{pkgname\}([A-Za-z0-9._+-]*)["\']?', base) or \
+                        re.fullmatch(
+                        r'["\']?\$pkgname((?:[-.+][A-Za-z0-9._+-]*)?)["\']?', base)
+                    if mm:
+                        cands.append(pkg + mm.group(1))
+            pkgname_targets += len(cands)
+            for cand in cands:
+                if cand in dead:
+                    pkgname_hits.setdefault(cand, []).append(path)
+    pkgname_hits = {k: sorted(set(v)) for k, v in sorted(pkgname_hits.items())}
+    return apk_hits, pkgname_hits, pkgname_targets
+
+
 def derive_resolved_b(units, present, apkbuilds):
     """Full channel-(b) resolution for a snapshot (r7 P1 fix).
 
@@ -368,50 +428,14 @@ def derive_resolved_b(units, present, apkbuilds):
         decls, _ = parse_decls(txt, SOFT + ('need',))
         dead.update(t for kw in decls for t in decls[kw] if t not in present)
     resolved = resolved_b_for(apkbuilds, dead)
-    # Only APKBUILDs mentioning etc/init.d/ can contain a
-    # placement destination; skipping the rest keeps the census
-    # re-derivation fast without changing results.
-    placed = {p: _placement_destinations(txt)
-              for p, txt in apkbuilds.items() if 'etc/init.d' in txt}
-    for tok in sorted(dead):
-        hits = []
-        for path, dests in placed.items():
-            for dest, bases in dests:
-                exact = _dest_exact(dest, tok)
-                dir_dest = _dest_is_dir(dest) and tok in bases
-                if exact or dir_dest:
-                    hits.append(path); break
-        if hits and tok not in resolved:
-            resolved[tok] = 'APKBUILD install target: ' + ', '.join(sorted(hits))
-    for path, dests in placed.items():
-        pkg = path.split('/')[1]
-        for dest, bases in dests:
-            # ${pkgname}<suffix> expands; bare $pkgname<suffix> only
-            # when suffix does not start [A-Za-z0-9_] -- $pkgnamefoo
-            # is a different variable, not $pkgname + 'foo' (r10).
-            for m in re.finditer(
-                    r'(?:^|/)etc/init\.d/(?:\$\{pkgname\}'
-                    r'([A-Za-z0-9._+-]*)|\$pkgname'
-                    r'((?:[-.+][A-Za-z0-9._+-]*)?))$',
-                    _norm_dest(dest)):
-                cand = pkg + (m.group(1) if m.group(1) is not None
-                              else m.group(2))
-                if cand in dead and cand not in resolved:
-                    resolved[cand] = f'$pkgname expansion install target: {path}'
-            if _dest_is_dir(dest):
-                for base in bases:
-                    cand = None
-                    mm = re.fullmatch(r'["\']?\$\{pkgname\}([A-Za-z0-9._+-]*)["\']?', base)
-                    if mm:
-                        cand = pkg + mm.group(1)
-                    else:
-                        mm = re.fullmatch(r'["\']?\$pkgname((?:[-.+][A-Za-z0-9._+-]*)?)["\']?', base)
-                        if mm:
-                            cand = pkg + mm.group(1)
-                    if cand in dead and cand not in resolved:
-                        resolved[cand] = f'$pkgname expansion install target: {path}'
+    apk_hits, pkgname_hits, _targets = install_target_scan(apkbuilds, dead)
+    for tok, hits in apk_hits.items():
+        if tok not in resolved:
+            resolved[tok] = 'APKBUILD install target: ' + ', '.join(hits)
+    for cand, paths in pkgname_hits.items():
+        if cand not in resolved:
+            resolved[cand] = f'$pkgname expansion install target: {paths[0]}'
     return resolved
-
 
 # Channel (c) is purely the frozen dotted-prefix rule (no token list);
 # rpc.rquotad's semantic caveat is in TAXONOMY_AUDIT.md. Channel (e)
@@ -842,9 +866,22 @@ def _template_pattern(tpl):
                 posix = {'alpha': 'A-Za-z', 'digit': '0-9',
                          'alnum': 'A-Za-z0-9', 'upper': 'A-Z',
                          'lower': 'a-z', 'xdigit': 'A-Fa-f0-9',
-                         'punct': '._+-', 'space': ''}
+                         'punct': '._+-', 'space': ' \t',
+                         'blank': ' \t', 'cntrl': '',
+                         'graph': 'A-Za-z0-9._+-',
+                         'print': 'A-Za-z0-9._+- ',
+                         'word': 'A-Za-z0-9_'}
+                names = re.findall(r'\[:(\w+):\]', inner)
+                if any(n not in posix for n in names):
+                    # Bogus POSIX class [[:bogus:]] is literal
+                    # text, not a glob (r15 N4).
+                    out.append(re.escape(tpl[i:j + 1]))
+                    i = j + 1; continue
                 for name, chars in posix.items():
                     inner = inner.replace('[:' + name + ':]', chars)
+                if not inner:
+                    out.append(re.escape(tpl[i:j + 1]))
+                    i = j + 1; continue
                 # Escape class metacharacters that are literal
                 # here (] first-position, ^, backslash); keep
                 # ranges. An invalid range [z-a] falls back to

@@ -1,4 +1,4 @@
-# P194 Brief — final review (overall r11)
+# P194 Brief — final review (overall r15)
 Study: dead soft-ordering names in Alpine OpenRC scripts.
 Mechanism: depend() soft keywords use/after/before/want are
 non-failing in OpenRC; a renamed/removed target leaves boot green
@@ -33,8 +33,8 @@ need-only; recorded (b) evidence applied only when its
 evidencing APKBUILD is in the snapshot (nothing preset;
 all ten recorded tokens are dead here and meet
 the r13 dead-set + install-evidence conditions); verify genuine excludes (a)/(b)/(c)/(d),
-no-d and none-skipped checks. Controls 36/36, tests 68/68,
-verify 122/122 (rerunnable from this repo: raw/ tarballs included;
+no-d and none-skipped checks. Controls 36/36, tests 73/73,
+verify 123/123 (rerunnable from this repo: raw/ tarballs included;
 r8 adds raw-127 recompute, CLI resolved_b==10, 7/714 doc
 guard, raw full-frame reload).
 Regenerated units.json/taxonomy.json byte-identical to r5.
@@ -60,13 +60,16 @@ quote-aware segment splitting, wrapper arguments (sudo -u
 root), redirections after -- and multi-char forms, glued
 -tDIR; heredoc delimiters ignored in quotes/comments and
 escaped/hyphenated forms stripped; mixed POSIX bracket classes
-and [!]] templates. Tests 68/68, verify 122/122.
+and [!]] templates. Tests 73/73, verify 123/123.
+r15 fixes (Gemini r14 REVISE N1-N5): run_main/derive/CLI share
+one destination-exact install_target_scan (summary/taxonomy
+sync, $pkgname placement targets 391 not 400 regex mentions);
+install -m755/-m 755/--mode -d is directory creation; >| and
+<& redirections do not split segments; bogus POSIX classes
+[[:bogus:]] are literal. Tests 73/73, verify 123/123.
 Headline unchanged genuine-F 73/704.
 Repo https://github.com/dcz66614/alpine-openrc-soft-check
-(public, raw/ tarballs included). Attached 10 for r14 re-review:
-BRIEF.md soft_lib.py test_cli.py verify.py run_main.py
-RESULTS.md TAXONOMY_AUDIT.md paper.tex summary.json
-taxonomy.json. Do not claim to have read
+(public, raw/ tarballs included). Attached 10 for r15 re-review: BRIEF.md soft_lib.py test_cli.py verify.py run_main.py RESULTS.md paper.tex alpine_openrc_soft_check.py PROTOCOL.md README.md (CLI/protocol/readme swapped in; TAXONOMY_AUDIT.md/summary.json/taxonomy.json/units.json in repo). Do not claim to have read
 files neither attached nor actually imported/read.
 Challenge independently; strongest counter-argument; minimum
 revisions. End literal FINAL_VERDICT: PASS / REVISE / FAIL,

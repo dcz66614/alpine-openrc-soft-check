@@ -564,12 +564,12 @@ class ChannelDTest(unittest.TestCase):
         self.assertNotIn('svc-x', der('echo install etc/init.d/svc-x\n'))
 
     def test_r13_docs_counts_and_wording(self):
-        # r14: RESULTS/BRIEF/paper state 68/68 + 122/122 and the
+        # r14: RESULTS/BRIEF/paper state 73/73 + 123/123 and the
         # '-- all ten are here' wording is gone.
         for name in ('RESULTS.md', 'BRIEF.md', 'paper.tex'):
             txt = open(os.path.join(ROOT, name)).read()
-            self.assertIn('68/68', txt, name)
-            self.assertIn('122/122', txt, name)
+            self.assertIn('73/73', txt, name)
+            self.assertIn('123/123', txt, name)
             self.assertNotIn('-- all ten are here', txt, name)
 
     def _der(self, apk, tok='svc-x'):
@@ -630,6 +630,49 @@ class ChannelDTest(unittest.TestCase):
         for name in ('RESULTS.md', 'BRIEF.md', 'paper.tex'):
             txt = open(os.path.join(ROOT, name)).read()
             self.assertIn('73/704', txt, name)
+
+    def test_r15_n1_shared_scan_sync(self):
+        # N1: one shared destination-exact scan; source/mention
+        # do not hit, destination and $pkgname do.
+        apk={'main/b/APKBUILD':'install etc/init.d/svc-x elsewhere\n'
+             'echo etc/init.d/svc-y\n'
+             'install x etc/init.d/${pkgname}-z\n'}
+        hits,pkg,targets=soft_lib.install_target_scan(apk,{'svc-x','svc-y','b-z'})
+        self.assertEqual(hits,{})
+        self.assertEqual(pkg,{'b-z':['main/b/APKBUILD']})
+        self.assertEqual(targets,1)
+
+    def test_r15_n2_install_m755_d(self):
+        for apk in ('install -m755 -d "$pkgdir"/etc/init.d/svc-x\n',
+                    'install -m 755 -d "$pkgdir"/etc/init.d/svc-x\n',
+                    'install --mode=755 -d "$pkgdir"/etc/init.d/svc-x\n',
+                    'install --mode 755 --directory "$pkgdir"/etc/init.d/svc-x\n'):
+            self.assertNotIn('svc-x',self._der(apk),apk)
+        self.assertIn('svc-x',self._der(
+            'install -m 755 x "$pkgdir"/etc/init.d/svc-x\n'))
+
+    def test_r15_n3_split_redirections(self):
+        for apk in ('install x "$pkgdir"/etc/init.d/svc-x >| log\n',
+                    'install x "$pkgdir"/etc/init.d/svc-x >|log\n',
+                    'install x "$pkgdir"/etc/init.d/svc-x <&0\n',
+                    'install x "$pkgdir"/etc/init.d/svc-x <&-\n'):
+            self.assertIn('svc-x',self._der(apk),apk)
+
+    def test_r15_n4_bogus_posix(self):
+        self.assertIsNone(soft_lib._template_pattern('svc-[[:bogus:]]'))
+        self.assertEqual(self.cat('svc-[[:alpha:]]','svc-x'),
+                         'd_dynamic_provide')
+        self.assertEqual(self.cat('svc-[[:word:]]','svc-1'),
+                         'd_dynamic_provide')
+
+    def test_r15_n5_docs_counts(self):
+        for name in ('RESULTS.md','BRIEF.md','paper.tex'):
+            txt=open(os.path.join(ROOT,name)).read()
+            self.assertIn('73/73',txt,name)
+            self.assertIn('123/123',txt,name)
+        self.assertIn('391 $pkgname',
+                      open(os.path.join(ROOT,'TAXONOMY_AUDIT.md')).read())
+
 
     def test_load_generic_tarball_prefix(self):
         with tempfile.TemporaryDirectory() as td:

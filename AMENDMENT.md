@@ -224,3 +224,15 @@ templates; the four install hits are exact destination lines):
 F 83/704, genuine-F 73/704, strict 71/704. Controls 36/36,
 tests 68/68, verify 122/122. Antigravity Neon xhigh consulted
 for the boundary design.
+
+
+## r15 correction (2026-12-29, Gemini REVISE N1-N5)
+N1 run_main's regex install scan replaced by shared
+soft_lib.install_target_scan (destination-exact, $pkgname
+expansion) used by derive_resolved_b/CLI; summary/taxonomy
+regenerated from it, $pkgname placement targets 391 (was 400
+regex mentions). N2 install -m755/-m 755/--mode -d directory
+mode. N3 >| and <& redirections do not split segments (and
+_REDIR operator order). N4 bogus POSIX [[:bogus:]] literal.
+N5 docs counts. Headline unchanged genuine-F 73/704.
+Tests 73/73, verify 123/123.
