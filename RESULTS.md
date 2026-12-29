@@ -77,7 +77,10 @@ re-derived from the snapshot (ip6tables, spamd, libvirtd,
 nut-upsd) + 6 upstream-installed tokens on recorded evidence
 (avahi-daemon, cloud-init, cloud-init-local, zfs-import,
 zfs-mount, udev), each applied only when its evidencing
-package is in the snapshot -- all ten are here),
+package is in the snapshot and the token is dead in
+this snapshot; the four install-rename tokens additionally
+require their destination-exact install line in that APKBUILD
+-- all ten recorded tokens meet these conditions here),
 (c) instance-prefix 1, (e) package-name 9,
 (f) generic 4, plain 93. (e) is reported only when no earlier
 channel resolves: cloud-init is both a package name and
@@ -139,4 +142,4 @@ snapshot, not observed boot impact.
 taxonomy.json; `python3 scripts/verify.py` checks them;
 `python3 src/alpine_openrc_soft_check.py raw/aports-master.tar.gz
 raw/openrc-0.64.3.tar.gz` prints F 83/704, genuine-F 73/704,
-genuine-strict-F 71/704 plus flagged units, exit 1 (genuine-F>0). Parser controls 36/36, tests 58/58, verify 120/120.
+genuine-strict-F 71/704 plus flagged units, exit 1 (genuine-F>0). Parser controls 36/36, tests 63/63, verify 121/121.

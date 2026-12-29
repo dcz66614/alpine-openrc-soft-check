@@ -191,8 +191,8 @@ def main():
          os.path.join(ROOT, 'tests'), '-v'],
         capture_output=True, text=True)
     ck('unittest exit 0', proc.returncode == 0)
-    ck('unittest count == 58', 'Ran ' in proc.stderr
-       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 58)
+    ck('unittest count == 63', 'Ran ' in proc.stderr
+       and int(proc.stderr.split('Ran ')[1].split(' ')[0]) == 63)
     ck('unittest none skipped (snapshot present)',
        'skipped=' not in proc.stderr and 'OK' in proc.stderr)
 
@@ -273,12 +273,12 @@ def main():
 
     # Gemini r11 check (1): exact D2 dead-grammar, ip6tables
     # negative, D6 destination boundaries, paper limitations,
-    # RESULTS/BRIEF/paper counts tests 58/58 verify 120/120.
+    # RESULTS/BRIEF/paper counts tests 63/63 verify 121/121.
     _u = {'main/a/a.initd': 'depend() {\n use ip6tables svc-x\n}'}
-    ck('r11 exact D2/ip6tables-neg/D6/paper-limitations 58/120',
-       'tests 58/58, verify 120/120' in paper
-       and 'tests 58/58, verify 120/120' in results
-       and 'tests 58/58' in open(os.path.join(ROOT, 'BRIEF.md')).read()
+    ck('r11 exact D2/ip6tables-neg/D6/paper-limitations 63/121',
+       'tests 63/63, verify 121/121' in paper
+       and 'tests 63/63, verify 121/121' in results
+       and 'tests 63/63' in open(os.path.join(ROOT, 'BRIEF.md')).read()
        and 'eval' in paper and '63' in paper
        and 'ip6tables-save' in results
        and _sl.taxonomy_category('svc-a/b', set(), set(),
@@ -289,6 +289,27 @@ def main():
        and 'svc-x' not in _sl.derive_resolved_b(
            _u, set(), {'main/b/APKBUILD':
                        'mv "$pkgdir"/etc/init.d/svc-x "$pkgdir"/etc/init.d/svc-y\n'}))
+
+    # Gemini r12->r13 check (1): dead-set limit, iptables path
+    # alone negative, D6 case/brace/redirect, wording.
+    ck('r13 dead-limit/iptables-neg/D6/wording 63/121',
+       '-- all ten are here' not in results
+       and _sl.resolved_b_for(
+           {'main/iptables/APKBUILD': 'pkgname=iptables\n'},
+           {'ip6tables'}) == {}
+       and _sl.resolved_b_for(
+           {'main/iptables/APKBUILD':
+            'install -Dm755 x "$pkgdir"/etc/init.d/ip6tables\n'},
+           set()) == {}
+       and 'svc-x' in _sl.derive_resolved_b(
+           {'main/a/a.initd': 'depend() {\n use svc-x\n}'}, set(),
+           {'main/b/APKBUILD':
+            'case x in y) install -Dm755 x "$pkgdir"/etc/init.d/svc-x;; esac\n'})
+       and 'svc-x' in _sl.derive_resolved_b(
+           {'main/a/a.initd': 'depend() {\n use svc-x\n}'}, set(),
+           {'main/b/APKBUILD':
+            'install -Dm755 x "$pkgdir"/etc/init.d/svc-x >/dev/null 2>&1\n'}))
+
 
     passed = sum(ok for _n, ok in CHECKS)
     print(f'verify {passed}/{len(CHECKS)}')

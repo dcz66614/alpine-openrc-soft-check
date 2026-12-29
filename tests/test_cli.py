@@ -205,7 +205,9 @@ class TaxonomyTest(unittest.TestCase):
             'depend() {\n need net redis-openvas nut-upsd\n use dns\n}',
             self.PRESENT, self.PKGS,
             resolved_b=soft_lib.resolved_b_for(
-                {'community/nut/APKBUILD': 'pkgname=nut\n'}))
+                {'community/nut/APKBUILD':
+                 'install -Dm755 upsd.initd "$pkgdir"/etc/init.d/nut-upsd\n'},
+                {'nut-upsd', 'redis-openvas'}))
         self.assertEqual(rec['need_dead_tokens'], ['nut-upsd', 'redis-openvas'])
         # nut-upsd resolved via (b) evidence; redis-openvas genuine.
         self.assertEqual(rec['need_genuine_dead_tokens'], ['redis-openvas'])
@@ -218,9 +220,10 @@ class TaxonomyTest(unittest.TestCase):
 
     def test_resolved_b_requires_evidencing_package(self):
         # r5: recorded (b) evidence is not preset unconditionally.
-        self.assertEqual(soft_lib.resolved_b_for({}), {})
+        self.assertEqual(soft_lib.resolved_b_for({}, {'udev'}), {})
         only_udev = soft_lib.resolved_b_for(
-            {'main/udev-init-scripts/APKBUILD': 'pkgname=udev-init-scripts\n'})
+            {'main/udev-init-scripts/APKBUILD': 'pkgname=udev-init-scripts\n'},
+            {'udev'})
         self.assertEqual(sorted(only_udev), ['udev'])
         self.assertEqual(
             soft_lib.taxonomy_category('udev', self.PRESENT, self.PKGS),
@@ -271,7 +274,9 @@ class TaxonomyTest(unittest.TestCase):
             'main/x/x.initd', 'depend() {\n after mysql dhcp ip6tables\n}\n',
             self.PRESENT, self.PKGS,
             resolved_b=soft_lib.resolved_b_for(
-                {'main/iptables/APKBUILD': 'pkgname=iptables\n'}))
+                {'main/iptables/APKBUILD':
+                 'install -Dm755 iptables.initd "$pkgdir"/etc/init.d/ip6tables\n'},
+                {'dhcp', 'ip6tables', 'mysql'}))
         self.assertEqual(rec['dead_tokens'], ['dhcp', 'ip6tables', 'mysql'])
         self.assertEqual(rec['genuine_tokens'], ['dhcp', 'mysql'])
         self.assertEqual(rec['strict_tokens'], ['mysql'])
@@ -498,6 +503,74 @@ class ChannelDTest(unittest.TestCase):
             'install -Dm755 x "$pkgdir"/etc/init.d/${pkgname}-x\n'))
         self.assertNotIn('b-x', der(
             'install -Dm755 "$srcdir"/etc/init.d/${pkgname}-x "$pkgdir"/usr/bin/foo\n'))
+    def test_r13_iptables_path_alone_does_not_resolve(self):
+        # r13: main/iptables/APKBUILD present but without the
+        # ip6tables install line resolves nothing (the negative
+        # r12 said was missed; not just main/b/APKBUILD).
+        units = {'main/a/a.initd': 'depend() {\n use ip6tables\n}'}
+        bare = {'main/iptables/APKBUILD': 'pkgname=iptables\n'}
+        self.assertNotIn('ip6tables',
+                         soft_lib.derive_resolved_b(units, set(), bare))
+        self.assertEqual(soft_lib.resolved_b_for(bare, {'ip6tables'}), {})
+        wrong = {'main/iptables/APKBUILD':
+                 'install -Dm755 x "$pkgdir"/etc/init.d/ip6tables-save\n'}
+        self.assertNotIn('ip6tables',
+                         soft_lib.derive_resolved_b(units, set(), wrong))
+        exact = {'main/iptables/APKBUILD':
+                 'install -Dm755 x "$pkgdir"/etc/init.d/ip6tables\n'}
+        self.assertIn('ip6tables',
+                      soft_lib.derive_resolved_b(units, set(), exact))
+
+    def test_r13_resolved_b_limited_to_dead_set(self):
+        # r13: recorded evidence presets nothing for tokens that
+        # are not dead in this snapshot.
+        apk = {'main/iptables/APKBUILD':
+               'install -Dm755 x "$pkgdir"/etc/init.d/ip6tables\n',
+               'main/udev-init-scripts/APKBUILD': 'pkgname=udev-init-scripts\n'}
+        self.assertEqual(soft_lib.resolved_b_for(apk, set()), {})
+        self.assertEqual(sorted(soft_lib.resolved_b_for(apk, {'udev'})),
+                         ['udev'])
+        self.assertEqual(sorted(soft_lib.resolved_b_for(
+            apk, {'ip6tables', 'udev'})), ['ip6tables', 'udev'])
+
+    def test_r13_install_renames_need_exact_evidence(self):
+        # r13: all four install-rename tokens need their own
+        # destination-exact line in the evidencing APKBUILD.
+        for tok, path in soft_lib.RESOLVED_B_EVIDENCE_PKG.items():
+            if tok not in soft_lib.RESOLVED_B_INSTALL:
+                continue
+            bare = {path: 'pkgname=x\n'}
+            self.assertEqual(soft_lib.resolved_b_for(bare, {tok}), {}, tok)
+            exact = {path: f'install -Dm755 y "$pkgdir"/etc/init.d/{tok}\n'}
+            self.assertIn(tok, soft_lib.resolved_b_for(exact, {tok}), tok)
+
+    def test_r13_d6_shell_parser_boundaries(self):
+        # r13 D6: case-arm, brace group, if/time prefixes and
+        # trailing redirections are command position / not
+        # operands; heredoc and echo mentions still do not count.
+        units = {'main/a/a.initd': 'depend() {\n use svc-x\n}'}
+        def der(apk):
+            return soft_lib.derive_resolved_b(
+                units, set(), {'main/b/APKBUILD': apk})
+        for apk in (
+                'case x in y) install -Dm755 x "$pkgdir"/etc/init.d/svc-x;; esac\n',
+                '{ install -Dm755 x "$pkgdir"/etc/init.d/svc-x; }\n',
+                'if install -Dm755 x "$pkgdir"/etc/init.d/svc-x; then echo ok; fi\n',
+                'time install -Dm755 x "$pkgdir"/etc/init.d/svc-x\n',
+                'install -Dm755 x "$pkgdir"/etc/init.d/svc-x >/dev/null 2>&1\n',
+                'install -Dm755 x "$pkgdir"/etc/init.d/svc-x > log.txt\n'):
+            self.assertIn('svc-x', der(apk), apk)
+        self.assertNotIn('svc-x', der('echo install etc/init.d/svc-x\n'))
+
+    def test_r13_docs_counts_and_wording(self):
+        # r13: RESULTS/BRIEF/paper state 63/63 + 121/121 and the
+        # '-- all ten are here' wording is gone.
+        for name in ('RESULTS.md', 'BRIEF.md', 'paper.tex'):
+            txt = open(os.path.join(ROOT, name)).read()
+            self.assertIn('63/63', txt, name)
+            self.assertIn('121/121', txt, name)
+            self.assertNotIn('-- all ten are here', txt, name)
+
     def test_load_generic_tarball_prefix(self):
         with tempfile.TemporaryDirectory() as td:
             aports=os.path.join(td,'a.tar.gz'); openrc=os.path.join(td,'o.tar.gz')
@@ -517,8 +590,9 @@ class SnapshotTest(unittest.TestCase):
             os.path.join(ROOT, 'raw/aports-master.tar.gz'),
             os.path.join(ROOT, 'raw/openrc-0.64.3.tar.gz'))
         eligible = soft_lib.eligible_order(units)
+        resolved_b = soft_lib.derive_resolved_b(units, present, apkbuilds)
         recs = [soft_lib.unit_record(p, units[p], present, packages, (),
-                                     soft_lib.resolved_b_for(apkbuilds))
+                                     resolved_b)
                 for p in eligible]
         stats = soft_lib.slice_stats(recs)
         self.assertEqual((stats['n'], stats['F'], stats['genuine_F'],

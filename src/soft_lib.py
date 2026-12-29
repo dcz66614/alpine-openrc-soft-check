@@ -51,15 +51,42 @@ RESOLVED_B_EVIDENCE_PKG = {
 }
 
 
-def resolved_b_for(apkbuilds):
+def resolved_b_for(apkbuilds, dead):
     """Recorded (b) evidence applicable to this snapshot only.
 
-    apkbuilds is the path->text dict from load() (or any container
-    of APKBUILD paths). Tokens whose evidencing package is absent
-    from the snapshot are NOT resolved.
+    apkbuilds is the path->text dict from load(); dead is the
+    snapshot's dead-token set (soft + need, not in present).
+    r13: a recorded token resolves ONLY if (i) it is in dead --
+    nothing is preset for tokens nobody declares dead -- and
+    (ii) its evidencing package is in the snapshot. For the four
+    install-rename tokens (RESOLVED_B_INSTALL) path presence is
+    not enough: the evidencing APKBUILD must itself contain a
+    destination-exact placement to etc/init.d/<tok> (so
+    main/iptables/APKBUILD without the ip6tables install line
+    does NOT resolve ip6tables). Upstream tokens keep the
+    recorded build-system evidence gated on package presence.
     """
-    return {tok: ev for tok, ev in RESOLVED_B.items()
-            if RESOLVED_B_EVIDENCE_PKG[tok] in apkbuilds}
+    out = {}
+    for tok, ev in RESOLVED_B.items():
+        if tok not in dead:
+            continue
+        path = RESOLVED_B_EVIDENCE_PKG[tok]
+        if path not in apkbuilds:
+            continue
+        if tok in RESOLVED_B_INSTALL:
+            txt = apkbuilds[path]
+            if not isinstance(txt, str):
+                continue
+            hit = any(
+                re.search(r'etc/init\.d/' + re.escape(tok)
+                          + r'["\']?(?![A-Za-z0-9._+\-/])', dest)
+                or (re.search(r'etc/init\.d/["\']?$', dest)
+                    and tok in bases)
+                for dest, bases in _placement_destinations(txt))
+            if not hit:
+                continue
+        out[tok] = ev
+    return out
 
 
 def _strip_heredocs(txt):
@@ -105,9 +132,15 @@ def _placement_destinations(txt):
         ln = _strip_comment(ln)
         for seg in re.split(r';|&&|\|\||(?<!\|)\|(?!\|)', ln):
             seg = seg.strip().lstrip('(').strip()
+            # r13 D6: case-arm command position --
+            # `case x in y) install ...;; esac` and bare `*) cmd`.
+            seg = re.sub(r'^case\b[^)]*\)\s*', '', seg)
+            seg = re.sub(r'^[^\s()]+\)\s+', '', seg) \
+                if re.match(r'^[^\s()]+\)\s+(?:install|cp|ln|mv)\b', seg) else seg
             # Strip command-position prefixes repeatedly.
             while True:
-                m = re.match(r'(?:then|do|else|!|command|sudo|doas|env'
+                m = re.match(r'(?:then|do|else|if|elif|while|until|time|!'
+                             r'|command|sudo|doas|env|\{'
                              r'|[A-Za-z_][A-Za-z0-9_]*=\S+)\s+', seg)
                 if not m:
                     # Wrapper flags: env -i, sudo -E/-u root,
@@ -129,6 +162,14 @@ def _placement_destinations(txt):
             operands, target_dir, i = [], None, 0
             while i < len(toks):
                 tok = toks[i]
+                # r13 D6: redirections are not operands -- a
+                # trailing >/dev/null must not become the
+                # destination; `> file` consumes its argument.
+                if re.fullmatch(r'(?:\d*>>?|\d*<<?|&>>?)(?:\S+)?', tok) \
+                        and ('>' in tok or '<' in tok):
+                    i += 2 if re.fullmatch(r'(?:\d*>>?|\d*<<?|&>>?)', tok) \
+                        and i + 1 < len(toks) else 1
+                    continue
                 if tok == '--':
                     operands.extend(toks[i + 1:]); break
                 if (tok in ('-t', '--target-directory') or
@@ -176,9 +217,12 @@ def derive_resolved_b(units, present, apkbuilds):
     for txt in units.values():
         decls, _ = parse_decls(txt, SOFT + ('need',))
         dead.update(t for kw in decls for t in decls[kw] if t not in present)
-    resolved = resolved_b_for(apkbuilds)
+    resolved = resolved_b_for(apkbuilds, dead)
+    # Only APKBUILDs mentioning etc/init.d/ can contain a
+    # placement destination; skipping the rest keeps the census
+    # re-derivation fast without changing results.
     placed = {p: _placement_destinations(txt)
-              for p, txt in apkbuilds.items()}
+              for p, txt in apkbuilds.items() if 'etc/init.d' in txt}
     for tok in sorted(dead):
         hits = []
         for path, dests in placed.items():

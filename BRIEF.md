@@ -31,9 +31,10 @@ substitutions consumed whole (paren depth per frame);
 (a) case scan covers all 57 full-frame dead tokens incl.
 need-only; recorded (b) evidence applied only when its
 evidencing APKBUILD is in the snapshot (nothing preset;
-all ten present here); verify genuine excludes (a)/(b)/(c)/(d),
-no-d and none-skipped checks. Controls 36/36, tests 58/58,
-verify 120/120 (rerunnable from this repo: raw/ tarballs included;
+all ten recorded tokens are dead here and meet
+the r13 dead-set + install-evidence conditions); verify genuine excludes (a)/(b)/(c)/(d),
+no-d and none-skipped checks. Controls 36/36, tests 63/63,
+verify 121/121 (rerunnable from this repo: raw/ tarballs included;
 r8 adds raw-127 recompute, CLI resolved_b==10, 7/714 doc
 guard, raw full-frame reload).
 Regenerated units.json/taxonomy.json byte-identical to r5.
@@ -45,9 +46,16 @@ destinations do not resolve); D6 four boundaries
 incl. then/subshell/pipe/command with heredoc excluded,
 $pkgname destination-only); paper limitations completed
 (eval/source/indirect, 63 unfiltered, dynamic ineligible).
+r13 fixes (Gemini r12 REVISE): recorded (b) limited to the
+snapshot dead set; four install-rename tokens require their
+destination-exact install line in the evidencing APKBUILD
+(main/iptables/APKBUILD alone does not resolve ip6tables);
+D6 shell boundaries extended (case-arm, brace group, if/time
+prefixes, trailing redirections not operands); RESULTS
+wording clarified. Tests 63/63, verify 121/121.
 Headline unchanged genuine-F 73/704.
 Repo https://github.com/dcz66614/alpine-openrc-soft-check
-(public, raw/ tarballs included). Attached 6 for r11 re-review:
+(public, raw/ tarballs included). Attached 6 for r13 re-review:
 soft_lib.py test_cli.py verify.py RESULTS.md
 TAXONOMY_AUDIT.md paper.tex. Do not claim to have read
 files neither attached nor actually imported/read.
